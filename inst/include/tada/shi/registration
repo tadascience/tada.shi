@@ -1,0 +1,143 @@
+#ifndef TADA_SHI_REGISTRATION_INCLUDED
+#define TADA_SHI_REGISTRATION_INCLUDED
+
+#include <array>
+#include <concepts>
+#include <cstddef>
+#include <cstdio>
+#include <exception>
+#include <limits>
+#include <string_view>
+
+#include <tada/shi/sexp>
+#include <R_ext/Rdynload.h>
+
+namespace tada::shi
+{
+namespace detail
+{
+
+template <std::size_t N>
+struct fixed_string
+{
+    char value[N]{};
+
+    constexpr fixed_string(const char (&source)[N])
+    {
+        for (std::size_t i = 0; i < N; ++i)
+            value[i] = source[i];
+    }
+
+    constexpr std::string_view view() const noexcept { return {value, N - 1}; }
+};
+
+template <typename T>
+concept call_object = std::same_as<T, SEXP> || std::same_as<T, sexp>;
+
+template <typename T>
+T call_argument(SEXP value) noexcept
+{
+    if constexpr (std::same_as<T, sexp>)
+        return sexp{value};
+    else
+        return value;
+}
+
+template <auto>
+struct call_entry;
+
+template <typename Result, typename... Args, Result (*Function)(Args...)>
+struct call_entry<Function>
+{
+    static_assert((call_object<Args> && ...),
+                  "Registered arguments must be SEXP or tada::shi::sexp by value");
+    static_assert(call_object<Result> || std::same_as<Result, void>,
+                  "Registered results must be SEXP, tada::shi::sexp or void");
+    static_assert(sizeof...(Args) <= std::numeric_limits<int>::max());
+
+    template <typename>
+    using r_argument = SEXP;
+
+    static SEXP invoke(r_argument<Args>... args)
+    {
+        char message[1024]{};
+        try
+        {
+            if constexpr (std::same_as<Result, void>)
+            {
+                Function(call_argument<Args>(args)...);
+                return R_NilValue;
+            }
+            else if constexpr (std::same_as<Result, sexp>)
+            {
+                return Function(call_argument<Args>(args)...).get();
+            }
+            else
+            {
+                return Function(call_argument<Args>(args)...);
+            }
+        }
+        catch (const std::exception& exception)
+        {
+            std::snprintf(message, sizeof(message), "%s", exception.what());
+        }
+        catch (...)
+        {
+            std::snprintf(message, sizeof(message), "%s", "Unknown C++ exception");
+        }
+
+        // Finish C++ exception handling before an R non-local exit.
+        Rf_error("%s", message);
+    }
+
+    static R_CallMethodDef definition(const char* name) noexcept
+    {
+        return {name, reinterpret_cast<DL_FUNC>(&invoke), static_cast<int>(sizeof...(Args))};
+    }
+};
+
+template <auto Function>
+concept call_function = requires { call_entry<Function>::definition(""); };
+
+template <detail::fixed_string Name, auto Function>
+    requires call_function<Function>
+struct call_descriptor {};
+
+template <fixed_string... Names>
+consteval bool valid_call_names()
+{
+    constexpr std::array<std::string_view, sizeof...(Names)> names{Names.view()...};
+    for (std::size_t i = 0; i < names.size(); ++i)
+    {
+        if (names[i].empty() || names[i].find('\0') != std::string_view::npos)
+            return false;
+        for (std::size_t j = 0; j < i; ++j)
+            if (names[i] == names[j])
+                return false;
+    }
+    return true;
+}
+
+} // namespace detail
+
+template <detail::fixed_string Name, auto Function>
+inline constexpr detail::call_descriptor<Name, Function> call{};
+
+// Call once per DLL with its complete set of .Call entries.
+template <detail::fixed_string... Names, auto... Functions>
+void register_routines(DllInfo* dll, detail::call_descriptor<Names, Functions>...)
+{
+    static_assert(detail::valid_call_names<Names...>(),
+                  "Registered routine names must be nonempty, unique and contain no NUL");
+    static const R_CallMethodDef entries[] = {
+        detail::call_entry<Functions>::definition(Names.value)...,
+        {nullptr, nullptr, 0}
+    };
+    R_registerRoutines(dll, nullptr, entries, nullptr, nullptr);
+    R_useDynamicSymbols(dll, FALSE);
+    R_forceSymbols(dll, TRUE);
+}
+
+} // namespace tada::shi
+
+#endif

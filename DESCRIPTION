@@ -1,0 +1,14 @@
+Package: tada.shi
+Title: C++20 Headers for Interoperability with R
+Version: 0.0.0.9000
+Authors@R: person("Romain", "François", email = "romain@tada.science",
+    role = c("aut", "cre"))
+Description: Distributes the public headers of the shi C++ library for use in R
+    packages. The headers provide a borrowed R object handle and typed
+    registration of native routines callable from R.
+License: MIT + file LICENSE
+Encoding: UTF-8
+SystemRequirements: C++20
+URL: https://github.com/tadascience/tada.shi, https://github.com/tadascience/shi
+BugReports: https://github.com/tadascience/tada.shi/issues
+RoxygenNote: 7.3.3

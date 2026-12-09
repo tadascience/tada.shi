@@ -1,0 +1,10 @@
+# tada.shi
+
+The R distribution of [shi](https://github.com/tadascience/shi), a C++20
+library for interoperability with R.
+
+To use shi from an R package, add `LinkingTo: tada.shi` to
+`DESCRIPTION` and set `CXX_STD = CXX20` in `src/Makevars`.
+Include `<tada/shi/sexp>`, `<tada/shi/registration>`, or the core
+umbrella `<tada/shi/all>`. The package supplies headers through
+`LinkingTo`.

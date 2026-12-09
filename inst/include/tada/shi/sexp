@@ -1,0 +1,23 @@
+#ifndef TADA_SHI_SEXP_INCLUDED
+#define TADA_SHI_SEXP_INCLUDED
+
+#include <Rinternals.h>
+
+namespace tada::shi
+{
+
+// A borrowed R object. Its owner must keep it reachable by the GC.
+class sexp
+{
+public:
+    explicit constexpr sexp(SEXP value) noexcept : value_(value) {}
+
+    [[nodiscard]] constexpr SEXP get() const noexcept { return value_; }
+
+private:
+    SEXP value_;
+};
+
+} // namespace tada::shi
+
+#endif

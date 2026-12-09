@@ -1,0 +1,7 @@
+#ifndef TADA_SHI_ALL_INCLUDED
+#define TADA_SHI_ALL_INCLUDED
+
+#include <tada/shi/sexp>
+#include <tada/shi/registration>
+
+#endif
