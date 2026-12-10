@@ -55,7 +55,6 @@ test_that("a package with a generated registration installs and runs", {
     "stopifnot(",
     "  environmentIsLocked(ns$api),",
     "  identical(ns$api$identity(value), value),",
-    "  identical(ns$api_identity(value), value),",
     "  identical(ns$api$first(value, NULL), value),",
     "  is.null(ns$api$nothing()),",
     "  identical(names(formals(ns$api$first)), c('value', 'arg2')),",

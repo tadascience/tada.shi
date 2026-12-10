@@ -13,30 +13,23 @@
 #'   package's `R_init_<package>()` function, which registers them with
 #'   `tada::shi::register_routines()`. The package must not define its
 #'   own `R_init_<package>()`.
-#' * `R/shi-routines.R` offers two ways to call each function `f`, both
-#'   with the argument names of the C++ function:
-#'   * `api$f()` first checks the types of the arguments whose C++ type
-#'     shi converts (scalars such as `double` or `bool`, and vector views
-#'     such as `doubles_view`), without coercing them, then calls the
-#'     routine. Arguments of other types are passed as they are. `api` is
-#'     a locked environment named after the innermost namespace (`api`
-#'     for `mypkg::api`, `exports` for `exports`), so that `api::f` in C++
-#'     is `api$f` in R. The functions do not mask others in the package,
-#'     and `$` looks them up exactly, not by partial matching. Export it
-#'     to offer `<package>::api$f()`.
-#'   * `api_f()` calls the routine directly: it is just
-#'     `function(...) .Call(C_f, ...)`, with no lookup or check, for
-#'     callers that know their arguments are right.
+#' * `R/shi-routines.R` defines, for each function `f`, `api$f()`, an R
+#'   function with the argument names of the C++ function that calls the
+#'   routine through its native symbol object: just
+#'   `function(...) .Call(C_f, ...)`. `api` is a locked environment named
+#'   after the innermost namespace (`api` for `mypkg::api`, `exports` for
+#'   `exports`), so that `api::f` in C++ is `api$f` in R. The functions do
+#'   not mask others in the package, and `$` looks them up exactly, not by
+#'   partial matching. Export `api` to offer `<package>::api$f()`.
 #'
-#'   Both call the routine through its native symbol object, `C_f` by
-#'   default. This needs
+#'   The symbol objects, `C_f` by default, need
 #'   `useDynLib(<package>, .registration = TRUE, .fixes = "C_")` in
-#'   `NAMESPACE`. Nothing is exported: export or wrap the functions as
-#'   the package's interface requires.
+#'   `NAMESPACE`.
 #'
 #' The C++ compiler, not this function, checks the signatures: their
 #' arguments and results must be convertible by `tada::shi::from_r` and
-#' `tada::shi::to_r`.
+#' `tada::shi::to_r`. The R functions do not check their arguments: the
+#' C++ conversions do, and report a mismatch as an R error.
 #'
 #' @section Requirements on the functions:
 #' The generated declarations live in another translation unit, so each
@@ -440,13 +433,6 @@ parse_function <- function(statement, file) {
   }
 
   arguments <- vapply(parameters, parameter_name, character(1))
-  types <- vapply(seq_along(parameters), function(i) {
-    parameter <- parameters[[i]]
-    if (!is.na(arguments[i])) {
-      parameter <- parameter[-length(parameter)]
-    }
-    normalize_type(parameter)
-  }, character(1))
   unnamed <- is.na(arguments)
   arguments[unnamed] <- paste0("arg", seq_along(arguments))[unnamed]
   declaration <- paste0(
@@ -457,7 +443,7 @@ parse_function <- function(statement, file) {
     ";"
   )
   list(name = name, declaration = declaration, arguments = arguments,
-       types = types, file = file)
+       file = file)
 }
 
 strip_attributes <- function(statement) {
@@ -507,48 +493,6 @@ parameter_name <- function(parameter) {
     length(setdiff(type, c("const", "volatile"))) > 0L &&
     !type[length(type)] %in% c("::", "struct", "class", "enum")
   if (named) last else NA_character_
-}
-
-# The type of a parameter without cv-qualifiers, references or the
-# tada::shi qualification, for example "doubles_view".
-normalize_type <- function(tokens) {
-  tokens <- tokens[!tokens %in% c("const", "volatile", "&")]
-  type <- join_tokens(tokens)
-  sub("^(::)?(tada::)?shi::", "", type)
-}
-
-# Argument checks in R for the parameter types shi converts. They mirror
-# the conversions without coercing, and leave the final word to them.
-argument_checks <- list(
-  "double" = c("is.numeric(%s) && length(%1$s) == 1L", "a number"),
-  "numeric" = c("is.numeric(%s) && length(%1$s) == 1L", "a number"),
-  "int" = c("is.numeric(%s) && length(%1$s) == 1L", "a whole number"),
-  "integer" = c("is.numeric(%s) && length(%1$s) == 1L", "a whole number"),
-  "bool" = c("is.logical(%s) && length(%1$s) == 1L && !is.na(%1$s)",
-             "`TRUE` or `FALSE`"),
-  "logical" = c("is.logical(%s) && length(%1$s) == 1L", "a single logical value"),
-  "doubles_view" = c("is.double(%s)", "a double vector"),
-  "vector_view<double>" = c("is.double(%s)", "a double vector"),
-  "vector_view<numeric>" = c("is.double(%s)", "a double vector"),
-  "integers_view" = c("is.integer(%s)", "an integer vector"),
-  "vector_view<int>" = c("is.integer(%s)", "an integer vector"),
-  "vector_view<integer>" = c("is.integer(%s)", "an integer vector"),
-  "logicals_view" = c("is.logical(%s)", "a logical vector"),
-  "vector_view<logical>" = c("is.logical(%s)", "a logical vector"),
-  "raws_view" = c("is.raw(%s)", "a raw vector"),
-  "vector_view<std::byte>" = c("is.raw(%s)", "a raw vector")
-)
-
-argument_check <- function(argument, type) {
-  check <- argument_checks[[type]]
-  if (is.null(check)) {
-    return(NULL)
-  }
-  test <- sprintf(check[1], r_name(argument))
-  if (grepl("&&", test, fixed = TRUE)) {
-    test <- paste0("(", test, ")")
-  }
-  paste0("if (!", test, ") stop(\"`", argument, "` must be ", check[2], ".\")")
 }
 
 # Generation --------------------------------------------------------------
@@ -603,45 +547,23 @@ r_name <- function(name) {
 
 generate_r <- function(routines, prefix, namespace) {
   # Named after the innermost namespace: api::f in C++ is api$f in R.
-  api <- sub("^.*::", "", namespace)
-  signature <- function(routine) {
+  api <- r_name(sub("^.*::", "", namespace))
+  definitions <- vapply(routines, function(routine) {
     arguments <- vapply(routine$arguments, r_name, character(1))
-    list(
-      formals = paste0("function(", paste(arguments, collapse = ", "), ")"),
-      call = paste0(
-        ".Call(", r_name(paste0(prefix, routine$name)),
-        paste0(", ", arguments, collapse = "")[length(arguments) > 0L], ")"
-      )
+    paste0(
+      api, "$", r_name(routine$name), " <- function(",
+      paste(arguments, collapse = ", "), ") .Call(",
+      r_name(paste0(prefix, routine$name)),
+      paste0(", ", arguments, collapse = "")[length(arguments) > 0L], ")"
     )
-  }
-  direct <- vapply(routines, function(routine) {
-    f <- signature(routine)
-    paste0(r_name(paste0(api, "_", routine$name)), " <- ", f$formals,
-           " ", f$call)
   }, character(1), USE.NAMES = FALSE)
-  checked <- lapply(routines, function(routine) {
-    f <- signature(routine)
-    checks <- unlist(Map(argument_check, routine$arguments, routine$types))
-    head <- paste0(r_name(api), "$", r_name(routine$name), " <- ", f$formals)
-    if (length(checks) == 0L) {
-      c("", paste0(head, " ", f$call))
-    } else {
-      c("", paste0(head, " {"), paste0("  ", checks), paste0("  ", f$call), "}")
-    }
-  })
   c(
     paste("#", generated_header),
     "",
-    paste0("# Calls to the routines of the C++ namespace ", namespace,
-           " that first check"),
-    "# the types of their arguments.",
-    paste0(r_name(api), " <- new.env(parent = emptyenv())"),
-    unlist(checked, use.names = FALSE),
-    "",
-    paste0("lockEnvironment(", r_name(api), ", bindings = TRUE)"),
-    if (length(direct) > 0L) {
-      c("", "# Direct calls, without checks.", direct)
-    }
+    paste0("# Calls to the routines of the C++ namespace ", namespace, "."),
+    paste0(api, " <- new.env(parent = emptyenv())"),
+    definitions,
+    paste0("lockEnvironment(", api, ", bindings = TRUE)")
   )
 }
 

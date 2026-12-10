@@ -48,48 +48,27 @@ test_that("functions of the namespace are registered with R wrappers", {
   expect_snapshot(writeLines(generated(path, "R/shi-routines.R")))
 })
 
-test_that("checked calls test the arguments shi converts", {
+test_that("calls live in a locked environment named after the namespace", {
   path <- local_package(list("code.cpp" = c(
     "namespace api",
     "{",
-    "using namespace tada::shi;",
-    "SEXP f(SEXP s, tada::shi::sexp h, const doubles_view& d, integers_view i,",
-    "       logicals_view l, raws_view r, vector_view<numeric> n, double x,",
-    "       int k, bool b, logical t, shi::integer m);",
+    "SEXP f(SEXP x, const tada::shi::doubles_view& d);",
+    "void g();",
     "}"
   )))
   register_routines(path)
   env <- new.env()
-  env$C_f <- "routine"
-  env$.Call <- function(...) "called"
+  env$C_f <- "f"
+  env$C_g <- "g"
+  env$.Call <- function(...) list(...)
   sys.source(file.path(path, "R", "shi-routines.R"), envir = env)
   expect_true(environmentIsLocked(env$api))
   expect_true(bindingIsLocked("f", env$api))
   expect_identical(environment(env$api$f), env)
-
-  good <- list(s = 1, h = "a", d = c(1, 2), i = 1:2, l = NA, r = as.raw(1),
-               n = 1, x = 1L, k = 2, b = TRUE, t = NA, m = 1L)
-  expect_equal(do.call(env$api$f, good), "called")
-  expect_equal(do.call(env$api_f, good), "called")
-  bad <- list(
-    d = list(1L, "`d` must be a double vector."),
-    i = list(1, "`i` must be an integer vector."),
-    l = list(1L, "`l` must be a logical vector."),
-    r = list(1L, "`r` must be a raw vector."),
-    n = list(1L, "`n` must be a double vector."),
-    x = list(c(1, 2), "`x` must be a number."),
-    k = list("1", "`k` must be a whole number."),
-    b = list(NA, "`b` must be `TRUE` or `FALSE`."),
-    t = list(c(TRUE, FALSE), "`t` must be a single logical value."),
-    m = list(NULL, "`m` must be a whole number.")
-  )
-  for (argument in names(bad)) {
-    arguments <- good
-    arguments[argument] <- list(bad[[argument]][[1]])
-    expect_error(do.call(env$api$f, arguments), bad[[argument]][[2]], fixed = TRUE)
-    # Direct calls do not check.
-    expect_equal(do.call(env$api_f, arguments), "called")
-  }
+  # No check: arguments go straight to .Call().
+  expect_identical(env$api$f(1L, "a"), list("f", 1L, "a"))
+  expect_identical(env$api$g(), list("g"))
+  expect_null(env$api$fu)
 })
 
 test_that("functions are collected across files, generated files excluded", {
@@ -133,19 +112,17 @@ test_that("a qualified namespace can be chosen and wrappers skipped", {
 
   register_routines(path, namespace = "demo::api")
   expect_true(
-    "api_a <- function(x) .Call(C_a, x)" %in%
+    "api$a <- function(x) .Call(C_a, x)" %in%
       generated(path, "R/shi-routines.R")
   )
-  expect_true("api$b <- function(x) {" %in%
-                generated(path, "R/shi-routines.R"))
 
   path <- local_package(list("code.cpp" = "namespace exports { int f(int x); }"))
   register_routines(path, namespace = "exports")
   r <- generated(path, "R/shi-routines.R")
   expect_true(all(c(
     "exports <- new.env(parent = emptyenv())",
-    "exports$f <- function(x) {",
-    "exports_f <- function(x) .Call(C_f, x)"
+    "exports$f <- function(x) .Call(C_f, x)",
+    "lockEnvironment(exports, bindings = TRUE)"
   ) %in% r))
 })
 

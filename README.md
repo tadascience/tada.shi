@@ -28,14 +28,12 @@ change, and commit the files it generates:
 
 - `src/shi-routines.cpp` registers the functions as `.Call` routines in
   the package's `R_init_<package>()`.
-- `R/shi-routines.R` gives two ways to call each function from R:
-  `api$first(x, y)` first checks the types of the arguments that shi
-  converts, and `api_first(x, y)` calls the routine directly, at no
-  added cost, for callers that know what they pass. `api` is an
-  environment named after the innermost C++ namespace: export it to
-  offer `<package>::api$first()`.
+- `R/shi-routines.R` defines `api$first(x, y)`, which calls the routine
+  directly: `.Call(C_first, x, y)`. The C++ conversions check the
+  arguments. `api` is an environment named after the innermost C++
+  namespace: export it to offer `<package>::api$first()`.
 
-They need `useDynLib(<package>, .registration = TRUE, .fixes = "C_")` in
+This needs `useDynLib(<package>, .registration = TRUE, .fixes = "C_")` in
 `NAMESPACE`. Functions in nested namespaces, anonymous ones included, are
 not registered. See `?tada.shi::register_routines` for the requirements
 on the functions, for example an explicit return type.

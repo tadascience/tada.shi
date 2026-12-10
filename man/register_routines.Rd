@@ -44,33 +44,24 @@ generated files with the rest of the package, as for roxygen2.
 package's \verb{R_init_<package>()} function, which registers them with
 \verb{tada::shi::register_routines()}. The package must not define its
 own \verb{R_init_<package>()}.
-\item \code{R/shi-routines.R} offers two ways to call each function \code{f}, both
-with the argument names of the C++ function:
-\itemize{
-\item \code{api$f()} first checks the types of the arguments whose C++ type
-shi converts (scalars such as \code{double} or \code{bool}, and vector views
-such as \code{doubles_view}), without coercing them, then calls the
-routine. Arguments of other types are passed as they are. \code{api} is
-a locked environment named after the innermost namespace (\code{api}
-for \code{mypkg::api}, \code{exports} for \code{exports}), so that \code{api::f} in C++
-is \code{api$f} in R. The functions do not mask others in the package,
-and \code{$} looks them up exactly, not by partial matching. Export it
-to offer \verb{<package>::api$f()}.
-\item \code{api_f()} calls the routine directly: it is just
-\code{function(...) .Call(C_f, ...)}, with no lookup or check, for
-callers that know their arguments are right.
-}
+\item \code{R/shi-routines.R} defines, for each function \code{f}, \code{api$f()}, an R
+function with the argument names of the C++ function that calls the
+routine through its native symbol object: just
+\code{function(...) .Call(C_f, ...)}. \code{api} is a locked environment named
+after the innermost namespace (\code{api} for \code{mypkg::api}, \code{exports} for
+\code{exports}), so that \code{api::f} in C++ is \code{api$f} in R. The functions do
+not mask others in the package, and \code{$} looks them up exactly, not by
+partial matching. Export \code{api} to offer \verb{<package>::api$f()}.
 
-Both call the routine through its native symbol object, \code{C_f} by
-default. This needs
+The symbol objects, \code{C_f} by default, need
 \verb{useDynLib(<package>, .registration = TRUE, .fixes = "C_")} in
-\code{NAMESPACE}. Nothing is exported: export or wrap the functions as
-the package's interface requires.
+\code{NAMESPACE}.
 }
 
 The C++ compiler, not this function, checks the signatures: their
 arguments and results must be convertible by \verb{tada::shi::from_r} and
-\verb{tada::shi::to_r}.
+\verb{tada::shi::to_r}. The R functions do not check their arguments: the
+C++ conversions do, and report a mismatch as an R error.
 }
 
 \section{Requirements on the functions}{
