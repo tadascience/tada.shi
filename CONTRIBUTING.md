@@ -12,6 +12,27 @@ development.
   tools during development as needed.
 - Run `R CMD check` on a built source tarball before release.
 
+## Tests
+
+The tests install `tests/testthat/shi.test`, a package that links to the
+installed tada.shi, load it, and call the functions of its `api`
+environment. They skip on CRAN, since they compile C++. Run them with
+`devtools::test()` after `devtools::install()`, or with `R CMD check`.
+
+`tests/testthat/shi.test.exports` is the same package with its
+functions in `namespace exports`, named by `Config/tada.shi/namespace`
+in its `DESCRIPTION`, and the R functions in `exports`. The tests run
+against both. Keep their C++ sources identical apart from the namespace.
+
+The generated files, `src/shi-routines.cpp` and `R/shi-routines.R`, are
+committed: the tests do not run the generator. After changing the C++
+functions, regenerate them in both packages:
+
+```sh
+shi generate-r-bindings tests/testthat/shi.test
+shi generate-r-bindings tests/testthat/shi.test.exports
+```
+
 ## Headers
 
 The canonical C++ headers live in [shi](https://github.com/tadascience/shi).
