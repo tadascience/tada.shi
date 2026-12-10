@@ -4,6 +4,10 @@ on:
   pull_request:
   push:
     branches: [main]
+  # shi main can move without a change here: check for drift daily.
+  schedule:
+    - cron: "17 6 * * *"
+  workflow_dispatch:
 
 permissions:
   contents: read
@@ -13,10 +17,19 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - name: Check headers against the recorded shi commit
-        run: tools/check-shi-headers.sh
+      # Pull requests into main, and main itself, must match shi main.
+      # Pull requests into other branches (joint work) are checked against
+      # the recorded shi branch commit.
+      - name: Check headers against shi
+        run: |
+          if [ "${{ github.base_ref || github.ref_name }}" = main ]; then
+            tools/check-shi-headers.sh --main
+          else
+            tools/check-shi-headers.sh
+          fi
 
   R-CMD-check:
+    if: github.event_name != 'schedule'
     strategy:
       fail-fast: false
       matrix:

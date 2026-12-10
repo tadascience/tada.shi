@@ -1,19 +1,50 @@
 #!/bin/sh
-# Check that inst/include matches the shi commit recorded in DESCRIPTION.
+# Check inst/include against shi.
+#
+#   tools/check-shi-headers.sh          # against Config/shi/revision
+#   tools/check-shi-headers.sh --main   # also: synced from main, and equal
+#                                       # to the current tip of shi main
 set -eu
 
+main=false
+case "${1-}" in
+    "") ;;
+    --main) main=true ;;
+    *) echo "Usage: $0 [--main]" >&2; exit 1 ;;
+esac
+
 root=$(CDPATH= cd -- "$(dirname -- "$0")/.." && pwd)
-revision=$(sed -n 's/^Config\/shi\/revision: *//p' "$root/DESCRIPTION")
-if [ -z "$revision" ]; then
-    echo "DESCRIPTION has no Config/shi/revision" >&2
+field() { sed -n "s/^Config\/shi\/$1: *//p" "$root/DESCRIPTION"; }
+ref=$(field ref)
+revision=$(field revision)
+if [ -z "$ref" ] || [ -z "$revision" ]; then
+    echo "DESCRIPTION needs Config/shi/ref and Config/shi/revision; run tools/sync-shi.sh" >&2
     exit 1
 fi
 
-shi=$(mktemp -d)
-trap 'rm -rf "$shi"' EXIT
-git -C "$shi" init -q
-git -C "$shi" fetch -q --depth 1 https://github.com/tadascience/shi "$revision"
-git -C "$shi" checkout -q FETCH_HEAD
+work=$(mktemp -d)
+trap 'rm -rf "$work"' EXIT
 
-diff -r "$shi/include/tada" "$root/inst/include/tada"
-echo "Headers match shi $revision"
+compare() {
+    dir="$work/$1"
+    git -C "$work" init -q "$1"
+    git -C "$dir" fetch -q --depth 1 https://github.com/tadascience/shi "$2"
+    git -C "$dir" checkout -q FETCH_HEAD
+    if ! diff -r "$dir/include/tada" "$root/inst/include/tada"; then
+        echo "Headers differ from shi $2 ($(git -C "$dir" rev-parse HEAD)); run tools/sync-shi.sh $3" >&2
+        exit 1
+    fi
+}
+
+compare recorded "$revision" "--ref $ref"
+echo "Headers match the recorded shi $ref ($revision)"
+
+if [ "$main" = true ]; then
+    if [ "$ref" != main ]; then
+        echo "Synced from shi $ref, but tada.shi main must be synced from shi main." >&2
+        echo "Merge the shi branch first, then run tools/sync-shi.sh." >&2
+        exit 1
+    fi
+    compare tip refs/heads/main ""
+    echo "Headers match the tip of shi main"
+fi
