@@ -43,11 +43,11 @@ T call_argument(SEXP value) noexcept
         return value;
 }
 
-template <auto>
+template <auto Function, typename Signature = decltype(Function)>
 struct call_entry;
 
-template <typename Result, typename... Args, Result (*Function)(Args...)>
-struct call_entry<Function>
+template <auto Function, typename Result, typename... Args>
+struct call_entry<Function, Result (*)(Args...)>
 {
     static_assert((call_object<Args> && ...),
                   "Registered arguments must be SEXP or tada::shi::sexp by value");
@@ -60,7 +60,7 @@ struct call_entry<Function>
 
     static SEXP invoke(r_argument<Args>... args)
     {
-        char message[1024]{};
+        char message[8192]{};
         try
         {
             if constexpr (std::same_as<Result, void>)
@@ -96,6 +96,11 @@ struct call_entry<Function>
     }
 };
 
+template <auto Function, typename Result, typename... Args>
+struct call_entry<Function, Result (*)(Args...) noexcept>
+    : call_entry<Function, Result (*)(Args...)>
+{};
+
 template <auto Function>
 concept call_function = requires { call_entry<Function>::definition(""); };
 
@@ -123,9 +128,21 @@ consteval bool valid_call_names()
 template <detail::fixed_string Name, auto Function>
 inline constexpr detail::call_descriptor<Name, Function> call{};
 
+// How R resolves the DLL's native routines after registration. The defaults
+// suit packages using useDynLib(.registration = TRUE): only registered
+// routines, reached through native symbol objects. Applications registering
+// on R_getEmbeddingDllInfo() have no namespace holding those objects and may
+// need force_symbols = false to call routines by name.
+struct registration_options
+{
+    bool dynamic_symbols = false; // R_useDynamicSymbols
+    bool force_symbols = true;    // R_forceSymbols
+};
+
 // Call once per DLL with its complete set of .Call entries.
 template <detail::fixed_string... Names, auto... Functions>
-void register_routines(DllInfo* dll, detail::call_descriptor<Names, Functions>...)
+void register_routines(DllInfo* dll, registration_options options,
+                       detail::call_descriptor<Names, Functions>...)
 {
     static_assert(detail::valid_call_names<Names...>(),
                   "Registered routine names must be nonempty, unique and contain no NUL");
@@ -134,8 +151,14 @@ void register_routines(DllInfo* dll, detail::call_descriptor<Names, Functions>..
         {nullptr, nullptr, 0}
     };
     R_registerRoutines(dll, nullptr, entries, nullptr, nullptr);
-    R_useDynamicSymbols(dll, FALSE);
-    R_forceSymbols(dll, TRUE);
+    R_useDynamicSymbols(dll, options.dynamic_symbols ? TRUE : FALSE);
+    R_forceSymbols(dll, options.force_symbols ? TRUE : FALSE);
+}
+
+template <detail::fixed_string... Names, auto... Functions>
+void register_routines(DllInfo* dll, detail::call_descriptor<Names, Functions>... calls)
+{
+    register_routines(dll, registration_options{}, calls...);
 }
 
 } // namespace tada::shi
