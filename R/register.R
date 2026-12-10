@@ -15,12 +15,17 @@
 #'   own `R_init_<package>()`.
 #' * `R/shi-routines.R` offers two ways to call each function `f`, both
 #'   with the argument names of the C++ function:
-#'   * `api$f()`, from a list named after the namespace (`demo_api` for
-#'     `demo::api`), calls the routine directly.
-#'   * `f()` first checks the types of the arguments whose C++ type shi
-#'     converts (scalars such as `double` or `bool`, and vector views such
-#'     as `doubles_view`), without coercing them, then calls the routine.
-#'     Arguments of other types are passed as they are.
+#'   * `api$f()` first checks the types of the arguments whose C++ type
+#'     shi converts (scalars such as `double` or `bool`, and vector views
+#'     such as `doubles_view`), without coercing them, then calls the
+#'     routine. Arguments of other types are passed as they are. `api` is
+#'     a locked environment named after the namespace (`demo_api` for
+#'     `demo::api`), so the functions do not mask others in the package,
+#'     and `$` looks them up exactly, not by partial matching. Export it
+#'     to offer `<package>::api$f()`.
+#'   * `.api_f()` calls the routine directly: it is just
+#'     `function(...) .Call(C_f, ...)`, with no lookup or check, for
+#'     callers that know their arguments are right.
 #'
 #'   Both call the routine through its native symbol object, `C_f` by
 #'   default. This needs
@@ -596,11 +601,7 @@ r_name <- function(name) {
 }
 
 generate_r <- function(routines, prefix, namespace) {
-  bare <- gsub("::", "_", namespace, fixed = TRUE)
-  if (bare %in% names(routines)) {
-    stop("`", bare, "` names both a function and the list of direct calls ",
-         "to the namespace. Rename the function.", call. = FALSE)
-  }
+  api <- gsub("::", "_", namespace, fixed = TRUE)
   signature <- function(routine) {
     arguments <- vapply(routine$arguments, r_name, character(1))
     list(
@@ -613,39 +614,32 @@ generate_r <- function(routines, prefix, namespace) {
   }
   direct <- vapply(routines, function(routine) {
     f <- signature(routine)
-    paste0("  ", r_name(routine$name), " = ", f$formals, " ", f$call)
+    paste0(r_name(paste0(".", api, "_", routine$name)), " <- ", f$formals,
+           " ", f$call)
   }, character(1), USE.NAMES = FALSE)
   checked <- lapply(routines, function(routine) {
     f <- signature(routine)
     checks <- unlist(Map(argument_check, routine$arguments, routine$types))
-    head <- paste0(r_name(routine$name), " <- ", f$formals)
+    head <- paste0(r_name(api), "$", r_name(routine$name), " <- ", f$formals)
     if (length(checks) == 0L) {
-      paste0(head, " ", f$call)
+      c("", paste0(head, " ", f$call))
     } else {
-      c(paste0(head, " {"), paste0("  ", checks), paste0("  ", f$call), "}")
+      c("", paste0(head, " {"), paste0("  ", checks), paste0("  ", f$call), "}")
     }
-  })
-  # A blank line between definitions.
-  checked <- lapply(seq_along(checked), function(i) {
-    c(if (i > 1L) "", checked[[i]])
   })
   c(
     paste("#", generated_header),
     "",
-    paste0("# Direct calls to the routines of the C++ namespace ", namespace,
-           ", without checks."),
-    if (length(direct) == 0L) {
-      paste0(r_name(bare), " <- list()")
-    } else {
-      c(paste0(r_name(bare), " <- list("),
-        paste0(direct, c(rep(",", length(direct) - 1L), "")),
-        ")")
-    },
+    paste0("# Calls to the routines of the C++ namespace ", namespace,
+           " that first check"),
+    "# the types of their arguments.",
+    paste0(r_name(api), " <- new.env(parent = emptyenv())"),
+    unlist(checked, use.names = FALSE),
     "",
-    if (length(checked) > 0L) {
-      "# Calls that check the types of their arguments first."
-    },
-    unlist(checked, use.names = FALSE)
+    paste0("lockEnvironment(", r_name(api), ", bindings = TRUE)"),
+    if (length(direct) > 0L) {
+      c("", "# Direct calls, without checks.", direct)
+    }
   )
 }
 

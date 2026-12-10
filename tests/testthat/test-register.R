@@ -63,11 +63,14 @@ test_that("checked calls test the arguments shi converts", {
   env$C_f <- "routine"
   env$.Call <- function(...) "called"
   sys.source(file.path(path, "R", "shi-routines.R"), envir = env)
+  expect_true(environmentIsLocked(env$api))
+  expect_true(bindingIsLocked("f", env$api))
+  expect_identical(environment(env$api$f), env)
 
   good <- list(s = 1, h = "a", d = c(1, 2), i = 1:2, l = NA, r = as.raw(1),
                n = 1, x = 1L, k = 2, b = TRUE, t = NA, m = 1L)
-  expect_equal(do.call(env$f, good), "called")
   expect_equal(do.call(env$api$f, good), "called")
+  expect_equal(do.call(env$.api_f, good), "called")
   bad <- list(
     d = list(1L, "`d` must be a double vector."),
     i = list(1, "`i` must be an integer vector."),
@@ -83,16 +86,10 @@ test_that("checked calls test the arguments shi converts", {
   for (argument in names(bad)) {
     arguments <- good
     arguments[argument] <- list(bad[[argument]][[1]])
-    expect_error(do.call(env$f, arguments), bad[[argument]][[2]], fixed = TRUE)
+    expect_error(do.call(env$api$f, arguments), bad[[argument]][[2]], fixed = TRUE)
     # Direct calls do not check.
-    expect_equal(do.call(env$api$f, arguments), "called")
+    expect_equal(do.call(env$.api_f, arguments), "called")
   }
-})
-
-test_that("the list of direct calls must not clash with a function", {
-  path <- local_package(list("code.cpp" = "namespace api { int api(int x); }"))
-  expect_error(register_routines(path), "`api` names both a function")
-  expect_no_error(register_routines(path, wrappers = FALSE))
 })
 
 test_that("functions are collected across files, generated files excluded", {
@@ -136,7 +133,8 @@ test_that("a qualified namespace can be chosen and wrappers skipped", {
 
   register_routines(path, namespace = "demo::api")
   expect_true(
-    "demo_api <- list(" %in% generated(path, "R/shi-routines.R")
+    ".demo_api_a <- function(x) .Call(C_a, x)" %in%
+      generated(path, "R/shi-routines.R")
   )
 })
 

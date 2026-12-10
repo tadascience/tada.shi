@@ -47,12 +47,17 @@ own \verb{R_init_<package>()}.
 \item \code{R/shi-routines.R} offers two ways to call each function \code{f}, both
 with the argument names of the C++ function:
 \itemize{
-\item \code{api$f()}, from a list named after the namespace (\code{demo_api} for
-\code{demo::api}), calls the routine directly.
-\item \code{f()} first checks the types of the arguments whose C++ type shi
-converts (scalars such as \code{double} or \code{bool}, and vector views such
-as \code{doubles_view}), without coercing them, then calls the routine.
-Arguments of other types are passed as they are.
+\item \code{api$f()} first checks the types of the arguments whose C++ type
+shi converts (scalars such as \code{double} or \code{bool}, and vector views
+such as \code{doubles_view}), without coercing them, then calls the
+routine. Arguments of other types are passed as they are. \code{api} is
+a locked environment named after the namespace (\code{demo_api} for
+\code{demo::api}), so the functions do not mask others in the package,
+and \code{$} looks them up exactly, not by partial matching. Export it
+to offer \verb{<package>::api$f()}.
+\item \code{.api_f()} calls the routine directly: it is just
+\code{function(...) .Call(C_f, ...)}, with no lookup or check, for
+callers that know their arguments are right.
 }
 
 Both call the routine through its native symbol object, \code{C_f} by
