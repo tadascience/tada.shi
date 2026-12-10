@@ -5,14 +5,16 @@
 #include <cstdint>
 #include <stdexcept>
 
+#include <tada/shi/logical>
+
 namespace tada::shi
 {
 
 // An R double value, distinguishing NA from other NaNs. R's NA_real_ is a
 // NaN with a particular payload. Plain IEEE arithmetic does not reliably
 // keep that payload, so arithmetic here returns NA whenever an operand is
-// NA, as R intends. There are no ordering operators, because R's
-// comparisons with NA give NA rather than true or false.
+// NA, as R intends. Comparisons follow R too: they return a logical, NA
+// when either side is NA or NaN.
 class numeric
 {
 public:
@@ -49,10 +51,40 @@ public:
         return is_na() ? fallback : value_;
     }
 
-    // Bitwise identity, not R's `==`: numeric::na() == numeric::na() is true.
-    friend constexpr bool operator==(numeric x, numeric y) noexcept
+    // The double R stores: NA is NA_real_.
+    [[nodiscard]] explicit constexpr operator double() const noexcept { return value_; }
+
+    friend constexpr logical operator==(numeric x, numeric y) noexcept
     {
-        return std::bit_cast<std::uint64_t>(x.value_) == std::bit_cast<std::uint64_t>(y.value_);
+        return compare(x, y, x.value_ == y.value_);
+    }
+    friend constexpr logical operator!=(numeric x, numeric y) noexcept
+    {
+        return compare(x, y, x.value_ != y.value_);
+    }
+    friend constexpr logical operator<(numeric x, numeric y) noexcept
+    {
+        return compare(x, y, x.value_ < y.value_);
+    }
+    friend constexpr logical operator<=(numeric x, numeric y) noexcept
+    {
+        return compare(x, y, x.value_ <= y.value_);
+    }
+    friend constexpr logical operator>(numeric x, numeric y) noexcept
+    {
+        return compare(x, y, x.value_ > y.value_);
+    }
+    friend constexpr logical operator>=(numeric x, numeric y) noexcept
+    {
+        return compare(x, y, x.value_ >= y.value_);
+    }
+
+    // R's identical(): NA is identical to NA but not to NaN, and 0 to -0.
+    friend constexpr bool identical(numeric x, numeric y) noexcept
+    {
+        if (x.value_ != x.value_ || y.value_ != y.value_)
+            return x.value_ != x.value_ && y.value_ != y.value_ && x.is_na() == y.is_na();
+        return x.value_ == y.value_;
     }
 
     friend constexpr numeric operator-(numeric x) noexcept
@@ -77,6 +109,11 @@ public:
     }
 
 private:
+    static constexpr logical compare(numeric x, numeric y, bool result) noexcept
+    {
+        return x.value_ != x.value_ || y.value_ != y.value_ ? logical::na() : logical(result);
+    }
+
     // R's NA_real_: upper word 0x7FF00000, lower word 1954 (R's arithmetic.c).
     static constexpr std::uint64_t na_low_word = 1954;
     static constexpr std::uint64_t na_bits = 0x7FF0000000000000u | na_low_word;

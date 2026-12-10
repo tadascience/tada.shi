@@ -277,9 +277,11 @@ private:
     R_xlen_t size_ = 0;
 };
 
-// Plain values: NA is NA_REAL or NA_INTEGER, inside the value range.
-using doubles_view = vector_view<double>;
-using integers_view = vector_view<int>;
+// Views of R values: NA is a state of the element, as in R. Use
+// vector_view<double> or vector_view<int> for plain values, where NA is
+// NA_REAL or NA_INTEGER inside the value range.
+using doubles_view = vector_view<numeric>;
+using integers_view = vector_view<integer>;
 using logicals_view = vector_view<logical>;
 using raws_view = vector_view<std::byte>;
 

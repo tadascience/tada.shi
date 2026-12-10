@@ -30,8 +30,16 @@ public:
     [[nodiscard]] constexpr bool is_true() const noexcept { return value_ == 1; }
     [[nodiscard]] constexpr bool is_false() const noexcept { return value_ == 0; }
 
-    // Identity, not R's `==`: logical::na() == logical::na() is true.
-    friend constexpr bool operator==(logical, logical) noexcept = default;
+    // R's `==` and `!=`: NA when either side is NA. Use identical() to test
+    // whether two values are the same, NA included.
+    friend constexpr logical operator==(logical x, logical y) noexcept
+    {
+        return x.is_na() || y.is_na() ? na() : logical(x.value_ == y.value_);
+    }
+    friend constexpr logical operator!=(logical x, logical y) noexcept { return !(x == y); }
+
+    // R's identical(): NA is identical to NA.
+    friend constexpr bool identical(logical x, logical y) noexcept { return x.value_ == y.value_; }
 
     friend constexpr logical operator!(logical x) noexcept
     {

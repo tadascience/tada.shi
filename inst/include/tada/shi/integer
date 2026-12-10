@@ -4,13 +4,16 @@
 #include <limits>
 #include <stdexcept>
 
+#include <tada/shi/logical>
+#include <tada/shi/numeric>
+
 namespace tada::shi
 {
 
 // An R integer value: an int or NA. Arithmetic follows R: NA propagates,
 // and a result outside the range of R integers is NA (R also warns, which
-// a C++ value cannot do). There are no ordering operators, because R's
-// comparisons with NA give NA rather than true or false.
+// a C++ value cannot do). Comparisons follow R too: they return a logical,
+// NA when either side is NA.
 class integer
 {
 public:
@@ -38,8 +41,42 @@ public:
         return is_na() ? fallback : value_;
     }
 
-    // Identity, not R's `==`: integer::na() == integer::na() is true.
-    friend constexpr bool operator==(integer, integer) noexcept = default;
+    // The int R stores: NA is NA_INTEGER.
+    [[nodiscard]] explicit constexpr operator int() const noexcept { return value_; }
+
+    // As R's as.double(): NA becomes NA_real_.
+    [[nodiscard]] explicit constexpr operator double() const noexcept
+    {
+        return is_na() ? numeric::na().to_r() : static_cast<double>(value_);
+    }
+
+    friend constexpr logical operator==(integer x, integer y) noexcept
+    {
+        return compare(x, y, x.value_ == y.value_);
+    }
+    friend constexpr logical operator!=(integer x, integer y) noexcept
+    {
+        return compare(x, y, x.value_ != y.value_);
+    }
+    friend constexpr logical operator<(integer x, integer y) noexcept
+    {
+        return compare(x, y, x.value_ < y.value_);
+    }
+    friend constexpr logical operator<=(integer x, integer y) noexcept
+    {
+        return compare(x, y, x.value_ <= y.value_);
+    }
+    friend constexpr logical operator>(integer x, integer y) noexcept
+    {
+        return compare(x, y, x.value_ > y.value_);
+    }
+    friend constexpr logical operator>=(integer x, integer y) noexcept
+    {
+        return compare(x, y, x.value_ >= y.value_);
+    }
+
+    // R's identical(): NA is identical to NA.
+    friend constexpr bool identical(integer x, integer y) noexcept { return x.value_ == y.value_; }
 
     friend constexpr integer operator-(integer x) noexcept
     {
@@ -60,6 +97,11 @@ public:
 
 private:
     static constexpr int na_value = std::numeric_limits<int>::min();
+
+    static constexpr logical compare(integer x, integer y, bool result) noexcept
+    {
+        return x.is_na() || y.is_na() ? logical::na() : logical(result);
+    }
 
     static constexpr integer checked(integer x, integer y, long long result) noexcept
     {

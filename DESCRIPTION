@@ -15,5 +15,5 @@ Suggests:
     testthat (>= 3.0.0)
 Config/testthat/edition: 3
 RoxygenNote: 7.3.3
-Config/shi/ref: main
-Config/shi/revision: 900c4be12e5522dd6002a0910b148cf4a582d35b
+Config/shi/ref: feature/na-aware-views
+Config/shi/revision: 67d51cc577ae6ae81926103015c19664406d530f
