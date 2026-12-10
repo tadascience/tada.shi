@@ -3,18 +3,12 @@
 #include <R_ext/Visibility.h>
 
 namespace api {
-using shi_signature_0 = double();
-extern shi_signature_0 answer_double;
-using shi_signature_1 = int(tada::shi::logical);
-extern shi_signature_1 answer_for_flag;
-using shi_signature_2 = tada::shi::integer(tada::shi::vector_view<tada::shi::integer>);
-extern shi_signature_2 answer_for_vector;
-using shi_signature_3 = int();
-extern shi_signature_3 answer_int;
-using shi_signature_4 = tada::shi::integer();
-extern shi_signature_4 answer_integer;
-using shi_signature_5 = tada::shi::numeric();
-extern shi_signature_5 answer_numeric;
+double answer_double();
+int answer_for_flag(tada::shi::logical);
+tada::shi::integer answer_for_vector(tada::shi::vector_view<tada::shi::integer>);
+int answer_int();
+tada::shi::integer answer_integer();
+tada::shi::numeric answer_numeric();
 }
 
 extern "C" attribute_visible void R_init_shi_answer(DllInfo* dll)
