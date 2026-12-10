@@ -1,0 +1,2 @@
+useDynLib(shi.test, .registration = TRUE, .fixes = "C_")
+export(api)
