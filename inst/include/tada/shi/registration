@@ -19,6 +19,7 @@
 #define R_NO_REMAP
 #endif
 #include <R_ext/Rdynload.h>
+#include <Rversion.h>
 
 namespace tada::shi
 {
@@ -191,6 +192,33 @@ void register_routines(DllInfo* dll,
                        detail::routine_descriptor<Names, Functions, External>... routines)
 {
     register_routines(dll, registration_options{}, routines...);
+}
+
+// Locks the bindings of an environment of R functions in the namespace of a
+// package, such as the api environment written by shi generate-r-bindings.
+// Call it from R_init_<package>(), which runs on every load, after the R code
+// and before .onLoad() and the exports. Locks set when the package is built
+// do not survive installation: the lazy-load database keeps whether an
+// environment is locked, but not the locks of its bindings.
+//
+// The package must be loading through its namespace, as library() and
+// loadNamespace() do. Signals an R error if environment is not an
+// environment there.
+inline void lock_r_functions(const char* package, const char* environment)
+{
+    SEXP name = PROTECT(Rf_mkString(package));
+    SEXP ns = PROTECT(R_FindNamespace(name));
+    SEXP symbol = Rf_install(environment);
+#if R_VERSION >= R_Version(4, 5, 0)
+    SEXP env = PROTECT(R_getVar(symbol, ns, FALSE));
+#else
+    // Lazy-loaded R code is bound to promises: evaluate to force them.
+    SEXP env = PROTECT(Rf_eval(symbol, ns));
+#endif
+    if (TYPEOF(env) != ENVSXP)
+        Rf_error("'%s' in namespace '%s' is not an environment", environment, package);
+    R_LockEnvironment(env, TRUE);
+    UNPROTECT(3);
 }
 
 } // namespace tada::shi
