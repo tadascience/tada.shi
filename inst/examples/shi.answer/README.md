@@ -43,7 +43,7 @@ answers(TRUE)
 | `api$answer_integer()` | `shi::integer` result | Integer `42L` |
 | `api$answer_numeric()` | `shi::numeric` result | Double `42` |
 | `api$answer_for_flag(TRUE)` | `shi::logical` argument checked for `TRUE` | Integer `42L` |
-| `api$answer_for_vector(c(40L, 2L))` | Sum of a `shi::vector_view<shi::integer>` | Integer `42L` |
+| `api$answer_for_vector(c(40L, 2L))` | Sum of a `shi::integers_view` (NA-aware) | Integer `42L` |
 
 ## 2. Add a C++ function
 

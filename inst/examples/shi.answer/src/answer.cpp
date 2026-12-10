@@ -37,7 +37,7 @@ int answer_for_flag(shi::logical flag)
     return 42;
 }
 
-shi::integer answer_for_vector(shi::vector_view<shi::integer> values)
+shi::integer answer_for_vector(shi::integers_view values)
 {
     return std::accumulate(values.begin(), values.end(), shi::integer{0});
 }

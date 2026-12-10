@@ -31,13 +31,13 @@ int numeric_kind(tada::shi::numeric);
 
 // src/vectors.cpp
 tada::shi::logical any_true(tada::shi::vector_view<tada::shi::logical>);
-tada::shi::vector_view<int> copy_integers(tada::shi::vector_view<int>);
-int count_positive(tada::shi::vector_view<int>);
-int element(tada::shi::vector_view<int>, int);
+tada::shi::vector_view<tada::shi::integer> copy_integers(tada::shi::vector_view<tada::shi::integer>);
+int count_positive(tada::shi::vector_view<tada::shi::integer>);
+tada::shi::integer element(tada::shi::vector_view<tada::shi::integer>, int);
 bool has_data_pointer(SEXP);
-bool has_span(tada::shi::vector_view<double>);
-std::ranges::reverse_view<tada::shi::vector_view<int>> reversed(tada::shi::vector_view<int>);
-double sum_doubles(tada::shi::vector_view<double>);
+bool has_span(tada::shi::vector_view<tada::shi::numeric>);
+std::ranges::reverse_view<tada::shi::vector_view<tada::shi::integer>> reversed(tada::shi::vector_view<tada::shi::integer>);
+tada::shi::numeric sum_doubles(tada::shi::vector_view<tada::shi::numeric>);
 tada::shi::integer sum_integers(tada::shi::vector_view<tada::shi::integer>);
 int sum_raws(tada::shi::vector_view<std::byte>);
 }

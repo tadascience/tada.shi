@@ -10,16 +10,21 @@ namespace shi = tada::shi;
 namespace exports
 {
 
-double sum_doubles(shi::doubles_view x) { return std::accumulate(x.begin(), x.end(), 0.0); }
+shi::numeric sum_doubles(shi::doubles_view x)
+{
+    return std::accumulate(x.begin(), x.end(), shi::numeric{0.0});
+}
 
-shi::integer sum_integers(shi::vector_view<shi::integer> x)
+shi::integer sum_integers(shi::integers_view x)
 {
     return std::accumulate(x.begin(), x.end(), shi::integer{0});
 }
 
+// NA is not positive: R's comparison gives NA, which is not TRUE.
 int count_positive(shi::integers_view x)
 {
-    return static_cast<int>(std::ranges::count_if(x, [](int value) { return value > 0; }));
+    return static_cast<int>(
+        std::ranges::count_if(x, [](shi::integer value) { return (value > 0).is_true(); }));
 }
 
 shi::logical any_true(shi::logicals_view x)
@@ -36,7 +41,7 @@ int sum_raws(shi::raws_view x)
     return total;
 }
 
-int element(shi::integers_view x, int i) { return x.at(i); }
+shi::integer element(shi::integers_view x, int i) { return x.at(i); }
 
 // Range results: a view argument is copied into a new vector.
 shi::integers_view copy_integers(shi::integers_view x) { return x; }
