@@ -13,7 +13,8 @@ This small R package demonstrates typed C++ bindings. Its functions live in
 | `api$answer_for_vector(c(40L, 2L))` | Sum of a `shi::vector_view<shi::integer>` | Integer `42L` |
 
 The example requires tada.shi headers with the typed scalar and vector
-conversions from [shi#30](https://github.com/tadascience/shi/pull/30).
+conversions from [shi#30](https://github.com/tadascience/shi/pull/30) and
+the `dot_call` descriptor from [shi#33](https://github.com/tadascience/shi/pull/33).
 With those headers installed, run this from the example's directory:
 
 ```sh
