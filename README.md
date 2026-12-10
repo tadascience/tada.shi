@@ -42,5 +42,5 @@ on the functions, for example an explicit return type.
 ## Worked example
 
 [shi.answer](inst/examples/shi.answer/README.md) shows how to export typed
-C++ functions that return 42. The example uses the scalar and vector
-conversions from [shi#30](https://github.com/tadascience/shi/pull/30).
+C++ functions with example calls that return 42. It uses the scalar and
+vector conversions from [shi#30](https://github.com/tadascience/shi/pull/30).
