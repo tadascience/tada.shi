@@ -15,7 +15,7 @@ test_that("a package with a generated registration installs and runs", {
       "namespace api",
       "{",
       "tada::shi::sexp identity(tada::shi::sexp value) noexcept { return value; }",
-      "SEXP first(SEXP value, SEXP) { return value; }",
+      "SEXP first(SEXP value, SEXP ignored) { return value; }",
       "void fail() { throw std::runtime_error(\"failed in C++\"); }",
       "}"
     ),
@@ -28,7 +28,7 @@ test_that("a package with a generated registration installs and runs", {
       "}"
     )
   ))
-  register_routines(path)
+  m(path)
 
   library <- tempfile("lib")
   dir.create(library)
@@ -57,7 +57,7 @@ test_that("a package with a generated registration installs and runs", {
     "  identical(ns$api$identity(value), value),",
     "  identical(ns$api$first(value, NULL), value),",
     "  is.null(ns$api$nothing()),",
-    "  identical(names(formals(ns$api$first)), c('value', 'arg2')),",
+    "  identical(names(formals(ns$api$first)), c('value', 'ignored')),",
     "  identical(conditionMessage(tryCatch(ns$api$fail(), error = identity)),",
     "            'failed in C++')",
     ")",

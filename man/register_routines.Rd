@@ -2,6 +2,7 @@
 % Please edit documentation in R/register.R
 \name{register_routines}
 \alias{register_routines}
+\alias{m}
 \title{Register the functions of a C++ namespace as native routines}
 \usage{
 register_routines(
@@ -10,6 +11,8 @@ register_routines(
   wrappers = TRUE,
   prefix = "C_"
 )
+
+m(path = ".", namespace = "api", wrappers = TRUE, prefix = "C_")
 }
 \arguments{
 \item{path}{Path to the package.}
@@ -36,6 +39,7 @@ need no annotation: being in the namespace is what exports them.
 \details{
 Run it whenever the functions of the namespace change, and commit the
 generated files with the rest of the package, as for roxygen2.
+\code{m()} is a short alias for \code{register_routines()}.
 }
 \section{Generated files}{
 
@@ -75,6 +79,10 @@ function must be declarable there:
 a deduced \code{auto} return type cannot be declared without the
 function's body.
 \item It is not a template, and its name is not overloaded.
+\item Every parameter has a name distinct from the function name and, when
+generating R wrappers, from the native symbol object's name.
+If a declaration and a definition use different parameter names,
+the R wrapper uses the names from the definition.
 \item The types of its signature are visible from the \verb{#include} directives
 and the \code{using} declarations of its file, at file scope or directly
 in the namespace. Types defined in a source file cannot be used.
@@ -94,6 +102,6 @@ conditionals are ignored: every \verb{#include} is copied.
 # {
 # double twice(double x) { return 2 * x; }
 # }
-register_routines()
+m()
 }
 }

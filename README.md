@@ -19,12 +19,13 @@ They need no annotation:
 
 namespace api
 {
-SEXP first(SEXP x, SEXP) { return x; }
+SEXP first(SEXP x, SEXP y) { return x; }
 }
 ```
 
-Then run `tada.shi::register_routines()` whenever these functions
-change, and commit the files it generates:
+Generate the R/C++ shim with `tada.shi::register_routines()` or its short
+alias `tada.shi::m()` whenever these functions change. Commit the generated
+files:
 
 - `src/shi-routines.cpp` registers the functions as `.Call` routines in
   the package's `R_init_<package>()`.
