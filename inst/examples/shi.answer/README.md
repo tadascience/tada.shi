@@ -1,24 +1,39 @@
 # Return 42 from C++
 
-Run the commands below from the `shi.answer` directory. You need a C++20
-toolchain and an installed version of tada.shi with the typed scalar and
-vector conversions from [shi#30](https://github.com/tadascience/shi/pull/30)
-and the `dot_call` descriptor from [shi#33](https://github.com/tadascience/shi/pull/33).
+shi.answer exposes ordinary C++ functions to R. Each one returns 42, and
+each shows how a C++ type crosses into R.
 
-## 1. Install the example
+The example ships with tada.shi and builds against the headers of the
+same tada.shi version. You need a C++20 toolchain and
+[devtools](https://devtools.r-lib.org/). Start from a writable copy:
+
+```r
+file.copy(system.file("examples", "shi.answer", package = "tada.shi"),
+          ".", recursive = TRUE)
+setwd("shi.answer")
+```
+
+## 1. Install and call the example
 
 The example ships with its generated bindings.
 
-```sh
-R CMD INSTALL --clean .
-Rscript --vanilla tests/answer.R
+```r
+devtools::install()
+library(shi.answer)
+
+api$answer_for_vector(c(40L, 2L))
+#> [1] 42
 ```
 
-In a fresh R session, try one of the exported wrappers:
+Each C++ function in `namespace api` is an R function in `api`, called
+as `api$name()`. `api` is an environment, so `with()` also works when
+you want to call several of them without repeating `api$`:
 
 ```r
-shi.answer::api$answer_for_vector(c(40L, 2L))
-# [1] 42
+with(api, {
+  c(answer_int(), answer_integer(), answer_for_flag(TRUE))
+})
+#> [1] 42 42 42
 ```
 
 | R call | C++ type demonstrated | R result |
@@ -29,6 +44,8 @@ shi.answer::api$answer_for_vector(c(40L, 2L))
 | `api$answer_numeric()` | `shi::numeric` result | Double `42` |
 | `api$answer_for_flag(TRUE)` | `shi::logical` argument checked for `TRUE` | Integer `42L` |
 | `api$answer_for_vector(c(40L, 2L))` | Sum of a `shi::vector_view<shi::integer>` | Integer `42L` |
+
+Run the tests with `devtools::test()`.
 
 ## 2. Add a C++ function
 
@@ -41,33 +58,40 @@ double answer_from_parts(double left, double right)
 }
 ```
 
-The namespace selects functions for registration. The C++ definition's
-parameter names become the R wrapper's formal arguments.
+Being in the namespace is what exports the function. The parameter
+names of the C++ definition become the arguments of its R function.
 
 [DESCRIPTION](DESCRIPTION) declares `LinkingTo: tada.shi`,
 [`src/Makevars`](src/Makevars) selects C++20, and
-[NAMESPACE](NAMESPACE) makes registered native symbols available to the
-wrappers and exports their environment as `shi.answer::api`.
+[NAMESPACE](NAMESPACE) makes the registered native symbols available to
+the R functions and exports `api`.
 
-## 3. Regenerate and verify the bindings
+## 3. Regenerate the bindings
 
-For this step, put the [shi command-line tool](https://github.com/tadascience/shi#generate-registration-from-an-r-package-build)
-on your `PATH` and use an R installation configured to compile C++20
-with Clang.
+Put the [shi command-line tool](https://github.com/tadascience/shi#generate-registration-from-an-r-package-build)
+on your `PATH`. It needs R configured to compile C++20 with Clang. From
+the `shi.answer` directory:
 
 ```sh
 shi generate-r-bindings
-R CMD INSTALL --clean .
-Rscript --vanilla tests/answer.R
-Rscript --vanilla -e 'stopifnot(identical(shi.answer::api$answer_from_parts(left = 40, right = 2), 42))'
 ```
 
-The generator builds and validates a temporary copy before updating
-[`src/shi-routines.cpp`](src/shi-routines.cpp) and
-[`R/shi-routines.R`](R/shi-routines.R). In the generated C++, look for the
-new declaration under `// src/answer.cpp` and its own `dot_call` entry.
-The generated R wrapper has `left` and `right` arguments.
+The generator builds and checks a temporary copy of the package before
+updating [`src/shi-routines.cpp`](src/shi-routines.cpp) and
+[`R/shi-routines.R`](R/shi-routines.R). In the generated C++, the new
+declaration appears under `// src/answer.cpp` with its own `dot_call`
+entry.
 
-Commit the C++ source and both generated files. Regenerate after adding
-or removing an exported function, or changing its signature or parameter
-names. Package users can install directly from the committed files.
+Then try the new function and rerun the tests:
+
+```r
+devtools::load_all()
+api$answer_from_parts(left = 40, right = 2)
+#> [1] 42
+devtools::test()
+```
+
+Commit the C++ source together with both generated files, so that the
+package installs without the generator. Regenerate after adding or
+removing a function in `namespace api`, or changing its signature or
+parameter names.
