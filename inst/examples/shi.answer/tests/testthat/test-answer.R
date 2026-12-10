@@ -20,6 +20,7 @@ test_that("a function can attach api with local_environment()", {
 test_that("api is a table of functions with an empty parent", {
   expect_identical(parent.env(api), emptyenv())
   expect_true(environmentIsLocked(api))
+  expect_error(assign("answer_int", NULL, envir = api), "locked binding")
 })
 
 test_that("the flag must be TRUE", {

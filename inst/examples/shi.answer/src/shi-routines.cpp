@@ -24,4 +24,5 @@ extern "C" attribute_visible void R_init_shi_answer(DllInfo* dll)
         tada::shi::dot_call<"answer_int", &::api::answer_int>,
         tada::shi::dot_call<"answer_integer", &::api::answer_integer>,
         tada::shi::dot_call<"answer_numeric", &::api::answer_numeric>);
+    tada::shi::lock_r_functions("shi.answer", "api");
 }
