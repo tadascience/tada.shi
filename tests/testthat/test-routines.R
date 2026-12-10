@@ -36,6 +36,10 @@ for (package in shi_test_packages) {
       expect_identical(parent.env(api), emptyenv())
       expect_true(environmentIsLocked(api))
       expect_error(assign("added", 1, envir = api), "locked environment")
+      # Installation drops binding locks: R_init locks them on every load.
+      expect_true(bindingIsLocked("fail", api))
+      expect_error(assign("fail", NULL, envir = api), "locked binding")
+      expect_true(is.function(api$fail))
     })
   })
 }

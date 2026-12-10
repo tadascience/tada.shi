@@ -74,4 +74,5 @@ extern "C" attribute_visible void R_init_shi_test_exports(DllInfo* dll)
         tada::shi::dot_call<"sum_doubles", &::exports::sum_doubles>,
         tada::shi::dot_call<"sum_integers", &::exports::sum_integers>,
         tada::shi::dot_call<"sum_raws", &::exports::sum_raws>);
+    tada::shi::lock_r_functions("shi.test.exports", "exports");
 }
