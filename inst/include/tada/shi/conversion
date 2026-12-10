@@ -1,0 +1,322 @@
+#ifndef TADA_SHI_CONVERSION_INCLUDED
+#define TADA_SHI_CONVERSION_INCLUDED
+
+#include <cmath>
+#include <concepts>
+#include <cstddef>
+#include <iterator>
+#include <limits>
+#include <ranges>
+#include <stdexcept>
+#include <string>
+#include <type_traits>
+
+#include <tada/shi/integer>
+#include <tada/shi/logical>
+#include <tada/shi/numeric>
+#include <tada/shi/sexp>
+#include <tada/shi/vector>
+// shi uses the Rf_-prefixed API. Without R_NO_REMAP, R defines macros such
+// as length() that break standard headers included afterwards.
+#ifndef R_NO_REMAP
+#define R_NO_REMAP
+#endif
+#include <Rinternals.h>
+
+namespace tada::shi
+{
+
+// Customization points. from_r<T>::convert(SEXP) returns a T or throws a
+// C++ exception; to_r<T>::convert(T) returns an R object. Specialize them
+// for your own types.
+template <typename T>
+struct from_r;
+
+template <typename T>
+struct to_r;
+
+template <typename T>
+concept from_r_convertible = requires(SEXP x) {
+    { from_r<T>::convert(x) } -> std::same_as<T>;
+};
+
+template <typename T>
+concept to_r_convertible = requires(T value) {
+    { to_r<T>::convert(std::move(value)) } -> std::same_as<SEXP>;
+};
+
+namespace detail
+{
+
+[[noreturn]] inline void conversion_error(const char* expected, SEXP x)
+{
+    throw std::invalid_argument(std::string("expected ") + expected + ", got a " +
+                                Rf_type2char(TYPEOF(x)) + " vector of length " +
+                                std::to_string(Rf_xlength(x)));
+}
+
+inline bool is_scalar(SEXP x, SEXPTYPE type)
+{
+    return TYPEOF(x) == static_cast<int>(type) && Rf_xlength(x) == 1;
+}
+
+} // namespace detail
+
+template <>
+struct from_r<SEXP>
+{
+    static SEXP convert(SEXP x) noexcept { return x; }
+};
+
+template <>
+struct from_r<sexp>
+{
+    static sexp convert(SEXP x) noexcept { return sexp{x}; }
+};
+
+template <detail::vector_element T>
+struct from_r<vector_view<T>>
+{
+    static vector_view<T> convert(SEXP x) { return vector_view<T>{x}; }
+};
+
+// A length-one double, or an integer converted exactly. NA stays NA.
+template <>
+struct from_r<double>
+{
+    static double convert(SEXP x)
+    {
+        if (detail::is_scalar(x, REALSXP))
+            return REAL_ELT(x, 0);
+        if (detail::is_scalar(x, INTSXP))
+        {
+            int value = INTEGER_ELT(x, 0);
+            return value == NA_INTEGER ? NA_REAL : static_cast<double>(value);
+        }
+        detail::conversion_error("a length-one double or integer vector", x);
+    }
+};
+
+// A length-one integer, or a whole double within the integer range (as
+// cpp11 does). NA stays NA.
+template <>
+struct from_r<int>
+{
+    static int convert(SEXP x)
+    {
+        if (detail::is_scalar(x, INTSXP))
+            return INTEGER_ELT(x, 0);
+        if (detail::is_scalar(x, REALSXP))
+        {
+            double value = REAL_ELT(x, 0);
+            if (ISNA(value))
+                return NA_INTEGER;
+            if (std::trunc(value) == value && value > std::numeric_limits<int>::min() &&
+                value <= std::numeric_limits<int>::max())
+                return static_cast<int>(value);
+        }
+        detail::conversion_error("a length-one integer vector, or a whole double", x);
+    }
+};
+
+// NA-aware scalars accept the same values as double and int.
+template <>
+struct from_r<numeric>
+{
+    static numeric convert(SEXP x) { return numeric::from_r(from_r<double>::convert(x)); }
+};
+
+template <>
+struct from_r<integer>
+{
+    static integer convert(SEXP x) { return integer::from_r(from_r<int>::convert(x)); }
+};
+
+// A length-one logical, NA included.
+template <>
+struct from_r<logical>
+{
+    static logical convert(SEXP x)
+    {
+        if (!detail::is_scalar(x, LGLSXP))
+            detail::conversion_error("a length-one logical vector", x);
+        return logical::from_r(LOGICAL_ELT(x, 0));
+    }
+};
+
+// A length-one logical that is not NA. Use logical to accept NA.
+template <>
+struct from_r<bool>
+{
+    static bool convert(SEXP x)
+    {
+        logical value = from_r<logical>::convert(x);
+        if (value.is_na())
+            throw std::invalid_argument("expected TRUE or FALSE, got NA");
+        return value.is_true();
+    }
+};
+
+template <>
+struct to_r<SEXP>
+{
+    static SEXP convert(SEXP x) noexcept { return x; }
+};
+
+template <>
+struct to_r<sexp>
+{
+    static SEXP convert(sexp x) noexcept { return x.get(); }
+};
+
+template <>
+struct to_r<double>
+{
+    static SEXP convert(double x) { return Rf_ScalarReal(x); }
+};
+
+template <>
+struct to_r<int>
+{
+    static SEXP convert(int x) { return Rf_ScalarInteger(x); }
+};
+
+template <>
+struct to_r<numeric>
+{
+    static SEXP convert(numeric x) { return Rf_ScalarReal(x.to_r()); }
+};
+
+template <>
+struct to_r<integer>
+{
+    static SEXP convert(integer x) { return Rf_ScalarInteger(x.to_r()); }
+};
+
+template <>
+struct to_r<bool>
+{
+    static SEXP convert(bool x) { return Rf_ScalarLogical(x ? TRUE : FALSE); }
+};
+
+template <>
+struct to_r<logical>
+{
+    static SEXP convert(logical x) { return Rf_ScalarLogical(x.to_r()); }
+};
+
+namespace detail
+{
+
+template <typename T>
+struct result_element;
+
+template <>
+struct result_element<double>
+{
+    static constexpr SEXPTYPE type = REALSXP;
+    static double* data(SEXP x) { return REAL(x); }
+    static double store(double x) noexcept { return x; }
+};
+
+template <>
+struct result_element<int>
+{
+    static constexpr SEXPTYPE type = INTSXP;
+    static int* data(SEXP x) { return INTEGER(x); }
+    static int store(int x) noexcept { return x; }
+};
+
+template <>
+struct result_element<numeric>
+{
+    static constexpr SEXPTYPE type = REALSXP;
+    static double* data(SEXP x) { return REAL(x); }
+    static double store(numeric x) noexcept { return x.to_r(); }
+};
+
+template <>
+struct result_element<integer>
+{
+    static constexpr SEXPTYPE type = INTSXP;
+    static int* data(SEXP x) { return INTEGER(x); }
+    static int store(integer x) noexcept { return x.to_r(); }
+};
+
+template <>
+struct result_element<logical>
+{
+    static constexpr SEXPTYPE type = LGLSXP;
+    static int* data(SEXP x) { return LOGICAL(x); }
+    static int store(logical x) noexcept { return x.to_r(); }
+};
+
+template <>
+struct result_element<bool>
+{
+    static constexpr SEXPTYPE type = LGLSXP;
+    static int* data(SEXP x) { return LOGICAL(x); }
+    static int store(bool x) noexcept { return x ? TRUE : FALSE; }
+};
+
+template <>
+struct result_element<std::byte>
+{
+    static constexpr SEXPTYPE type = RAWSXP;
+    static Rbyte* data(SEXP x) { return RAW(x); }
+    static Rbyte store(std::byte x) noexcept { return static_cast<Rbyte>(x); }
+};
+
+template <typename R>
+concept result_range =
+    std::ranges::forward_range<R> &&
+    requires { result_element<std::ranges::range_value_t<R>>::type; };
+
+} // namespace detail
+
+// A forward range of double, int, numeric, integer, logical, bool or
+// std::byte becomes a new R vector, for example a lazy std::views::transform
+// over a vector_view argument. A range that is not sized is traversed twice: once to count,
+// once to copy.
+template <detail::result_range R>
+    requires(!std::same_as<R, SEXP>)
+struct to_r<R>
+{
+    static SEXP convert(R range)
+    {
+        using element = detail::result_element<std::ranges::range_value_t<R>>;
+        R_xlen_t size;
+        if constexpr (std::ranges::sized_range<R>)
+            size = static_cast<R_xlen_t>(std::ranges::size(range));
+        else
+            size = static_cast<R_xlen_t>(std::ranges::distance(range));
+
+        SEXP out = PROTECT(Rf_allocVector(element::type, size));
+        auto* data = element::data(out);
+        // Traversal may call into R (region reads), so out stays protected.
+        // A C++ exception from the range leaves the protection stack balanced.
+        try
+        {
+            R_xlen_t i = 0;
+            for (auto&& value : range)
+            {
+                if (i == size)
+                    throw std::length_error("range yielded more elements than counted");
+                data[i++] = element::store(value);
+            }
+            if (i != size)
+                throw std::length_error("range yielded fewer elements than counted");
+        }
+        catch (...)
+        {
+            UNPROTECT(1);
+            throw;
+        }
+        UNPROTECT(1);
+        return out;
+    }
+};
+
+} // namespace tada::shi
+
+#endif

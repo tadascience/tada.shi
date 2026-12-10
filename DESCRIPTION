@@ -11,6 +11,9 @@ Encoding: UTF-8
 SystemRequirements: C++20
 URL: https://github.com/tadascience/tada.shi, https://github.com/tadascience/shi
 BugReports: https://github.com/tadascience/tada.shi/issues
+Suggests:
+    testthat (>= 3.0.0)
+Config/testthat/edition: 3
 RoxygenNote: 7.3.3
 Config/shi/ref: main
-Config/shi/revision: 6161b1f3cbfdc45716a8444334c89a176f7185aa
+Config/shi/revision: 5b6e87d463c3fc9860036cc7e5551143288d9c29

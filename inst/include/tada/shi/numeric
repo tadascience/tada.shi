@@ -1,0 +1,91 @@
+#ifndef TADA_SHI_NUMERIC_INCLUDED
+#define TADA_SHI_NUMERIC_INCLUDED
+
+#include <bit>
+#include <cstdint>
+#include <stdexcept>
+
+namespace tada::shi
+{
+
+// An R double value, distinguishing NA from other NaNs. R's NA_real_ is a
+// NaN with a particular payload. Plain IEEE arithmetic does not reliably
+// keep that payload, so arithmetic here returns NA whenever an operand is
+// NA, as R intends. There are no ordering operators, because R's
+// comparisons with NA give NA rather than true or false.
+class numeric
+{
+public:
+    constexpr numeric() noexcept = default;
+    constexpr numeric(double value) noexcept : value_(value) {}
+
+    [[nodiscard]] static constexpr numeric na() noexcept
+    {
+        return numeric(std::bit_cast<double>(na_bits));
+    }
+    [[nodiscard]] static constexpr numeric from_r(double value) noexcept { return numeric(value); }
+    [[nodiscard]] constexpr double to_r() const noexcept { return value_; }
+
+    // NA_real_, as R_IsNA() tests it: a NaN whose lower word is 1954.
+    [[nodiscard]] constexpr bool is_na() const noexcept
+    {
+        return value_ != value_ &&
+               (std::bit_cast<std::uint64_t>(value_) & 0xFFFFFFFFu) == na_low_word;
+    }
+
+    // A NaN that is not NA, as R_IsNaN() tests it.
+    [[nodiscard]] constexpr bool is_nan() const noexcept { return value_ != value_ && !is_na(); }
+
+    // The value; throws std::domain_error for NA. NaN is a value.
+    [[nodiscard]] constexpr double value() const
+    {
+        if (is_na())
+            throw std::domain_error("numeric value is NA");
+        return value_;
+    }
+
+    [[nodiscard]] constexpr double value_or(double fallback) const noexcept
+    {
+        return is_na() ? fallback : value_;
+    }
+
+    // Bitwise identity, not R's `==`: numeric::na() == numeric::na() is true.
+    friend constexpr bool operator==(numeric x, numeric y) noexcept
+    {
+        return std::bit_cast<std::uint64_t>(x.value_) == std::bit_cast<std::uint64_t>(y.value_);
+    }
+
+    friend constexpr numeric operator-(numeric x) noexcept
+    {
+        return x.is_na() ? x : numeric(-x.value_);
+    }
+    friend constexpr numeric operator+(numeric x, numeric y) noexcept
+    {
+        return x.is_na() || y.is_na() ? na() : numeric(x.value_ + y.value_);
+    }
+    friend constexpr numeric operator-(numeric x, numeric y) noexcept
+    {
+        return x.is_na() || y.is_na() ? na() : numeric(x.value_ - y.value_);
+    }
+    friend constexpr numeric operator*(numeric x, numeric y) noexcept
+    {
+        return x.is_na() || y.is_na() ? na() : numeric(x.value_ * y.value_);
+    }
+    friend constexpr numeric operator/(numeric x, numeric y) noexcept
+    {
+        return x.is_na() || y.is_na() ? na() : numeric(x.value_ / y.value_);
+    }
+
+private:
+    // R's NA_real_: upper word 0x7FF00000, lower word 1954 (R's arithmetic.c).
+    static constexpr std::uint64_t na_low_word = 1954;
+    static constexpr std::uint64_t na_bits = 0x7FF0000000000000u | na_low_word;
+
+    double value_ = 0;
+};
+
+inline constexpr numeric na_numeric = numeric::na();
+
+} // namespace tada::shi
+
+#endif

@@ -1,0 +1,79 @@
+#ifndef TADA_SHI_INTEGER_INCLUDED
+#define TADA_SHI_INTEGER_INCLUDED
+
+#include <limits>
+#include <stdexcept>
+
+namespace tada::shi
+{
+
+// An R integer value: an int or NA. Arithmetic follows R: NA propagates,
+// and a result outside the range of R integers is NA (R also warns, which
+// a C++ value cannot do). There are no ordering operators, because R's
+// comparisons with NA give NA rather than true or false.
+class integer
+{
+public:
+    constexpr integer() noexcept = default;
+
+    // An int equal to NA_INTEGER (the smallest int) is NA, as in R.
+    constexpr integer(int value) noexcept : value_(value) {}
+
+    [[nodiscard]] static constexpr integer na() noexcept { return integer(na_value); }
+    [[nodiscard]] static constexpr integer from_r(int value) noexcept { return integer(value); }
+    [[nodiscard]] constexpr int to_r() const noexcept { return value_; }
+
+    [[nodiscard]] constexpr bool is_na() const noexcept { return value_ == na_value; }
+
+    // The value; throws std::domain_error for NA.
+    [[nodiscard]] constexpr int value() const
+    {
+        if (is_na())
+            throw std::domain_error("integer value is NA");
+        return value_;
+    }
+
+    [[nodiscard]] constexpr int value_or(int fallback) const noexcept
+    {
+        return is_na() ? fallback : value_;
+    }
+
+    // Identity, not R's `==`: integer::na() == integer::na() is true.
+    friend constexpr bool operator==(integer, integer) noexcept = default;
+
+    friend constexpr integer operator-(integer x) noexcept
+    {
+        return x.is_na() ? x : integer(-x.value_);
+    }
+    friend constexpr integer operator+(integer x, integer y) noexcept
+    {
+        return checked(x, y, static_cast<long long>(x.value_) + y.value_);
+    }
+    friend constexpr integer operator-(integer x, integer y) noexcept
+    {
+        return checked(x, y, static_cast<long long>(x.value_) - y.value_);
+    }
+    friend constexpr integer operator*(integer x, integer y) noexcept
+    {
+        return checked(x, y, static_cast<long long>(x.value_) * y.value_);
+    }
+
+private:
+    static constexpr int na_value = std::numeric_limits<int>::min();
+
+    static constexpr integer checked(integer x, integer y, long long result) noexcept
+    {
+        if (x.is_na() || y.is_na() || result <= na_value ||
+            result > std::numeric_limits<int>::max())
+            return na();
+        return integer(static_cast<int>(result));
+    }
+
+    int value_ = 0;
+};
+
+inline constexpr integer na_integer = integer::na();
+
+} // namespace tada::shi
+
+#endif

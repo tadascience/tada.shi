@@ -1,0 +1,74 @@
+#ifndef TADA_SHI_LOGICAL_INCLUDED
+#define TADA_SHI_LOGICAL_INCLUDED
+
+#include <limits>
+
+namespace tada::shi
+{
+
+// An R logical value: true, false or NA. NA means "unknown", as in R, so
+// the operators follow R's three-valued logic. There is no implicit
+// conversion to bool: test is_true(), is_false() or is_na().
+class logical
+{
+public:
+    constexpr logical() noexcept = default;
+    constexpr logical(bool value) noexcept : value_(value ? 1 : 0) {}
+
+    [[nodiscard]] static constexpr logical na() noexcept { return logical(na_value, raw{}); }
+
+    // From R's storage: NA_LOGICAL is NA, any other nonzero value is true.
+    [[nodiscard]] static constexpr logical from_r(int value) noexcept
+    {
+        return value == na_value ? na() : logical(value != 0);
+    }
+
+    // R's storage: TRUE, FALSE or NA_LOGICAL.
+    [[nodiscard]] constexpr int to_r() const noexcept { return value_; }
+
+    [[nodiscard]] constexpr bool is_na() const noexcept { return value_ == na_value; }
+    [[nodiscard]] constexpr bool is_true() const noexcept { return value_ == 1; }
+    [[nodiscard]] constexpr bool is_false() const noexcept { return value_ == 0; }
+
+    // Identity, not R's `==`: logical::na() == logical::na() is true.
+    friend constexpr bool operator==(logical, logical) noexcept = default;
+
+    friend constexpr logical operator!(logical x) noexcept
+    {
+        return x.is_na() ? x : logical(!x.is_true());
+    }
+
+    friend constexpr logical operator&(logical x, logical y) noexcept
+    {
+        if (x.is_false() || y.is_false())
+            return false;
+        if (x.is_na() || y.is_na())
+            return na();
+        return true;
+    }
+
+    friend constexpr logical operator|(logical x, logical y) noexcept
+    {
+        if (x.is_true() || y.is_true())
+            return true;
+        if (x.is_na() || y.is_na())
+            return na();
+        return false;
+    }
+
+private:
+    // R defines NA_LOGICAL as R_NaInt, the smallest int. It is a variable,
+    // not a constant expression; the tests check that the values agree.
+    static constexpr int na_value = std::numeric_limits<int>::min();
+
+    struct raw {};
+    constexpr logical(int value, raw) noexcept : value_(value) {}
+
+    int value_ = 0;
+};
+
+inline constexpr logical na_logical = logical::na();
+
+} // namespace tada::shi
+
+#endif

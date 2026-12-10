@@ -1,0 +1,292 @@
+#ifndef TADA_SHI_VECTOR_INCLUDED
+#define TADA_SHI_VECTOR_INCLUDED
+
+#include <array>
+#include <compare>
+#include <cstddef>
+#include <iterator>
+#include <optional>
+#include <ranges>
+#include <span>
+#include <stdexcept>
+#include <string>
+
+#include <tada/shi/integer>
+#include <tada/shi/logical>
+#include <tada/shi/numeric>
+// shi uses the Rf_-prefixed API. Without R_NO_REMAP, R defines macros such
+// as length() that break standard headers included afterwards.
+#ifndef R_NO_REMAP
+#define R_NO_REMAP
+#endif
+#include <Rinternals.h>
+
+namespace tada::shi
+{
+namespace detail
+{
+
+// How each element type maps to R storage and its access functions.
+template <typename T>
+struct vector_traits;
+
+template <>
+struct vector_traits<double>
+{
+    using storage = double;
+    static constexpr SEXPTYPE type = REALSXP;
+    static constexpr const char* name = "double";
+    static double from_storage(double x) noexcept { return x; }
+    static double elt(SEXP x, R_xlen_t i) { return REAL_ELT(x, i); }
+    static R_xlen_t get_region(SEXP x, R_xlen_t i, R_xlen_t n, double* buffer)
+    {
+        return REAL_GET_REGION(x, i, n, buffer);
+    }
+};
+
+template <>
+struct vector_traits<int>
+{
+    using storage = int;
+    static constexpr SEXPTYPE type = INTSXP;
+    static constexpr const char* name = "integer";
+    static int from_storage(int x) noexcept { return x; }
+    static int elt(SEXP x, R_xlen_t i) { return INTEGER_ELT(x, i); }
+    static R_xlen_t get_region(SEXP x, R_xlen_t i, R_xlen_t n, int* buffer)
+    {
+        return INTEGER_GET_REGION(x, i, n, buffer);
+    }
+};
+
+// NA-aware views over the same storage as double and int.
+template <>
+struct vector_traits<numeric> : vector_traits<double>
+{
+    static numeric from_storage(double x) noexcept { return numeric::from_r(x); }
+};
+
+template <>
+struct vector_traits<integer> : vector_traits<int>
+{
+    static integer from_storage(int x) noexcept { return integer::from_r(x); }
+};
+
+template <>
+struct vector_traits<logical>
+{
+    using storage = int;
+    static constexpr SEXPTYPE type = LGLSXP;
+    static constexpr const char* name = "logical";
+    static logical from_storage(int x) noexcept { return logical::from_r(x); }
+    static int elt(SEXP x, R_xlen_t i) { return LOGICAL_ELT(x, i); }
+    static R_xlen_t get_region(SEXP x, R_xlen_t i, R_xlen_t n, int* buffer)
+    {
+        return LOGICAL_GET_REGION(x, i, n, buffer);
+    }
+};
+
+template <>
+struct vector_traits<std::byte>
+{
+    using storage = Rbyte;
+    static constexpr SEXPTYPE type = RAWSXP;
+    static constexpr const char* name = "raw";
+    static std::byte from_storage(Rbyte x) noexcept { return static_cast<std::byte>(x); }
+    static Rbyte elt(SEXP x, R_xlen_t i) { return RAW_ELT(x, i); }
+    static R_xlen_t get_region(SEXP x, R_xlen_t i, R_xlen_t n, Rbyte* buffer)
+    {
+        return RAW_GET_REGION(x, i, n, buffer);
+    }
+};
+
+template <typename T>
+concept vector_element = requires { typename vector_traits<T>::storage; };
+
+// Iterates directly over the data pointer when R provides one without
+// allocating. Otherwise (ALTREP vectors without materialized data) it
+// reads the vector region by region, so that traversal never materializes.
+template <typename T>
+class vector_iterator
+{
+    using traits = vector_traits<T>;
+    using storage = typename traits::storage;
+    static constexpr R_xlen_t buffer_size = 64;
+
+public:
+    using value_type = T;
+    using difference_type = std::ptrdiff_t;
+    using iterator_concept = std::random_access_iterator_tag;
+    // Elements are returned by value, so only C++17 input iterator
+    // requirements hold for code that relies on iterator_category.
+    using iterator_category = std::input_iterator_tag;
+
+    vector_iterator() = default;
+
+    vector_iterator(SEXP x, const storage* data, R_xlen_t size, R_xlen_t index)
+        : x_(x), data_(data), size_(size), index_(index)
+    {
+        fill();
+    }
+
+    T operator*() const
+    {
+        if (data_)
+            return traits::from_storage(data_[index_]);
+        // A region read may return fewer elements than requested.
+        const R_xlen_t offset = index_ - start_;
+        if (offset >= 0 && offset < count_)
+            return traits::from_storage(buffer_[offset]);
+        return traits::from_storage(traits::elt(x_, index_));
+    }
+
+    T operator[](difference_type n) const { return *(*this + n); }
+
+    vector_iterator& operator++()
+    {
+        ++index_;
+        fill();
+        return *this;
+    }
+    vector_iterator operator++(int)
+    {
+        auto copy = *this;
+        ++*this;
+        return copy;
+    }
+    vector_iterator& operator--()
+    {
+        --index_;
+        fill();
+        return *this;
+    }
+    vector_iterator operator--(int)
+    {
+        auto copy = *this;
+        --*this;
+        return copy;
+    }
+    vector_iterator& operator+=(difference_type n)
+    {
+        index_ += n;
+        fill();
+        return *this;
+    }
+    vector_iterator& operator-=(difference_type n) { return *this += -n; }
+
+    friend vector_iterator operator+(vector_iterator it, difference_type n) { return it += n; }
+    friend vector_iterator operator+(difference_type n, vector_iterator it) { return it += n; }
+    friend vector_iterator operator-(vector_iterator it, difference_type n) { return it -= n; }
+    friend difference_type operator-(const vector_iterator& a, const vector_iterator& b) noexcept
+    {
+        return a.index_ - b.index_;
+    }
+
+    friend bool operator==(const vector_iterator& a, const vector_iterator& b) noexcept
+    {
+        return a.index_ == b.index_;
+    }
+    friend std::strong_ordering operator<=>(const vector_iterator& a,
+                                            const vector_iterator& b) noexcept
+    {
+        return a.index_ <=> b.index_;
+    }
+
+private:
+    // Reads the region holding index_ when there is no data pointer.
+    void fill()
+    {
+        if (data_ || index_ < 0 || index_ >= size_)
+            return;
+        if (index_ >= start_ && index_ < start_ + count_)
+            return;
+        start_ = index_ - index_ % buffer_size;
+        count_ = traits::get_region(x_, start_, buffer_size, buffer_.data());
+    }
+
+    SEXP x_ = nullptr;
+    const storage* data_ = nullptr;
+    R_xlen_t size_ = 0;
+    R_xlen_t index_ = 0;
+    R_xlen_t start_ = 0;
+    R_xlen_t count_ = 0;
+    std::array<storage, buffer_size> buffer_{};
+};
+
+} // namespace detail
+
+// A borrowed, read-only view of an R atomic vector. It owns nothing: the
+// vector must stay reachable by the garbage collector while the view, its
+// iterators or any range built on them are in use. A registered routine's
+// arguments are reachable for the whole call.
+//
+// Construction checks the type and never allocates. Traversal never
+// materializes an ALTREP vector: it uses the data pointer when available
+// and region reads otherwise. Region reads call into R and may signal an
+// R error.
+template <detail::vector_element T>
+class vector_view : public std::ranges::view_interface<vector_view<T>>
+{
+    using traits = detail::vector_traits<T>;
+
+public:
+    using value_type = T;
+    using storage_type = typename traits::storage;
+    using iterator = detail::vector_iterator<T>;
+
+    vector_view() = default;
+
+    explicit vector_view(SEXP x) : x_(x)
+    {
+        if (TYPEOF(x) != static_cast<int>(traits::type))
+            throw std::invalid_argument(std::string("expected a ") + traits::name +
+                                        " vector, got " + Rf_type2char(TYPEOF(x)));
+        size_ = XLENGTH(x);
+        data_ = static_cast<const storage_type*>(DATAPTR_OR_NULL(x));
+    }
+
+    [[nodiscard]] SEXP get() const noexcept { return x_; }
+    [[nodiscard]] R_xlen_t size() const noexcept { return size_; }
+
+    [[nodiscard]] iterator begin() const { return {x_, data_, size_, 0}; }
+    [[nodiscard]] iterator end() const { return {x_, data_, size_, size_}; }
+
+    // Unchecked element access.
+    [[nodiscard]] T operator[](R_xlen_t i) const
+    {
+        return traits::from_storage(data_ ? data_[i] : traits::elt(x_, i));
+    }
+
+    [[nodiscard]] T at(R_xlen_t i) const
+    {
+        if (i < 0 || i >= size_)
+            throw std::out_of_range("index out of range of the R vector");
+        return (*this)[i];
+    }
+
+    // Contiguous storage, when R provides it without allocating.
+    [[nodiscard]] std::optional<std::span<const storage_type>> span() const noexcept
+    {
+        if (!data_)
+            return std::nullopt;
+        return std::span<const storage_type>(data_, static_cast<std::size_t>(size_));
+    }
+
+private:
+    SEXP x_ = nullptr;
+    const storage_type* data_ = nullptr;
+    R_xlen_t size_ = 0;
+};
+
+// Plain values: NA is NA_REAL or NA_INTEGER, inside the value range.
+using doubles_view = vector_view<double>;
+using integers_view = vector_view<int>;
+using logicals_view = vector_view<logical>;
+using raws_view = vector_view<std::byte>;
+
+} // namespace tada::shi
+
+// Iterators do not refer to the view object itself, only to R's vector.
+template <typename T>
+inline constexpr bool std::ranges::enable_borrowed_range<tada::shi::vector_view<T>> = true;
+
+#endif
