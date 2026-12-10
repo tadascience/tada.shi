@@ -16,7 +16,8 @@ development.
 
 The canonical C++ headers live in [shi](https://github.com/tadascience/shi).
 Do not edit `inst/include/` here: change the headers in shi, then sync
-them from GitHub.
+them from GitHub. CI fails a pull request whose headers differ from the
+recorded shi commit, and points each edited header to shi.
 
 ```sh
 tools/sync-shi.sh                  # from shi main
