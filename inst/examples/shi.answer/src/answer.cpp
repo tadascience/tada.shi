@@ -1,4 +1,5 @@
-#include <array>
+#include <numeric>
+#include <stdexcept>
 
 #include <tada/shi/all>
 
@@ -27,19 +28,18 @@ shi::numeric answer_numeric()
     return shi::numeric{42.0};
 }
 
-int answer_for_flag([[maybe_unused]] shi::logical flag)
+int answer_for_flag(shi::logical flag)
 {
+    if (!flag.is_true())
+    {
+        throw std::invalid_argument("flag must be TRUE");
+    }
     return 42;
 }
 
-std::array<int, 1> answer_vector()
+shi::integer answer_for_vector(shi::vector_view<shi::integer> values)
 {
-    return {42};
-}
-
-int answer_for_vector([[maybe_unused]] shi::integers_view values)
-{
-    return 42;
+    return std::accumulate(values.begin(), values.end(), shi::integer{0});
 }
 
 } // namespace api

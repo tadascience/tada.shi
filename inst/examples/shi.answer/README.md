@@ -1,7 +1,7 @@
 # Return 42 from C++
 
 This small R package demonstrates typed C++ bindings. Its functions live in
-`src/answer.cpp` under `namespace api`. Every successful call returns 42.
+`src/answer.cpp` under `namespace api`. Each call shown below returns 42.
 
 | R call | C++ type demonstrated | R result |
 | --- | --- | --- |
@@ -9,9 +9,8 @@ This small R package demonstrates typed C++ bindings. Its functions live in
 | `api$answer_double()` | `double` result | Double `42` |
 | `api$answer_integer()` | `shi::integer` result | Integer `42L` |
 | `api$answer_numeric()` | `shi::numeric` result | Double `42` |
-| `api$answer_for_flag(TRUE)` | `shi::logical` argument | Integer `42L` |
-| `api$answer_vector()` | `std::array<int, 1>` result | Integer vector containing `42L` |
-| `api$answer_for_vector(c(1L, 2L))` | `shi::integers_view` argument | Integer `42L` |
+| `api$answer_for_flag(TRUE)` | `shi::logical` argument checked for `TRUE` | Integer `42L` |
+| `api$answer_for_vector(c(40L, 2L))` | Sum of a `shi::vector_view<shi::integer>` | Integer `42L` |
 
 The example requires tada.shi headers with the typed scalar and vector
 conversions from [shi#30](https://github.com/tadascience/shi/pull/30).
@@ -25,8 +24,8 @@ Then try it in R:
 
 ```r
 shi.answer::api$answer_numeric()
-shi.answer::api$answer_for_flag(NA)
-shi.answer::api$answer_vector()
+shi.answer::api$answer_for_flag(TRUE)
+shi.answer::api$answer_for_vector(c(40L, 2L))
 ```
 
 To work from the installed example, locate it with
