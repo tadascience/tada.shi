@@ -1,0 +1,54 @@
+#ifndef TADA_SHI_EXTERNAL_ARGS_INCLUDED
+#define TADA_SHI_EXTERNAL_ARGS_INCLUDED
+
+#include <tada/shi/conversion>
+#include <tada/shi/sexp>
+
+namespace tada::shi
+{
+
+// Borrows a pairlist of actual arguments for the duration of a .External call.
+// The registration trampoline drops R's leading native-symbol entry.
+class external_args
+{
+public:
+    class iterator
+    {
+    public:
+        explicit iterator(SEXP node) noexcept : node_(node) {}
+
+        [[nodiscard]] sexp operator*() const { return sexp{CAR(node_)}; }
+        [[nodiscard]] sexp tag() const { return sexp{TAG(node_)}; }
+
+        iterator& operator++()
+        {
+            node_ = CDR(node_);
+            return *this;
+        }
+
+        friend bool operator==(const iterator&, const iterator&) noexcept = default;
+
+    private:
+        SEXP node_;
+    };
+
+    explicit external_args(sexp args) noexcept : args_(args) {}
+
+    [[nodiscard]] iterator begin() const noexcept { return iterator{args_.get()}; }
+    [[nodiscard]] iterator end() const noexcept { return iterator{R_NilValue}; }
+
+private:
+    sexp args_;
+};
+
+// The argument list R passes to a .External routine starts with the
+// routine's own entry, which is dropped.
+template <>
+struct from_r<external_args>
+{
+    static external_args convert(SEXP args) noexcept { return external_args{sexp{CDR(args)}}; }
+};
+
+} // namespace tada::shi
+
+#endif

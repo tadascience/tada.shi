@@ -2,6 +2,11 @@
 #define TADA_SHI_ALL_INCLUDED
 
 #include <tada/shi/sexp>
+#include <tada/shi/logical>
+#include <tada/shi/integer>
+#include <tada/shi/numeric>
+#include <tada/shi/vector>
+#include <tada/shi/conversion>
 #include <tada/shi/registration>
 
 #endif

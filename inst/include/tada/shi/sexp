@@ -1,6 +1,11 @@
 #ifndef TADA_SHI_SEXP_INCLUDED
 #define TADA_SHI_SEXP_INCLUDED
 
+// shi uses the Rf_-prefixed API. Without R_NO_REMAP, R defines macros such
+// as length() that break standard headers included afterwards.
+#ifndef R_NO_REMAP
+#define R_NO_REMAP
+#endif
 #include <Rinternals.h>
 
 namespace tada::shi

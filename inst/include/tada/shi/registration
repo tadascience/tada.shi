@@ -8,8 +8,16 @@
 #include <exception>
 #include <limits>
 #include <string_view>
+#include <type_traits>
 
+#include <tada/shi/conversion>
+#include <tada/shi/external_args>
 #include <tada/shi/sexp>
+// shi uses the Rf_-prefixed API. Without R_NO_REMAP, R defines macros such
+// as length() that break standard headers included afterwards.
+#ifndef R_NO_REMAP
+#define R_NO_REMAP
+#endif
 #include <R_ext/Rdynload.h>
 
 namespace tada::shi
@@ -31,29 +39,35 @@ struct fixed_string
     constexpr std::string_view view() const noexcept { return {value, N - 1}; }
 };
 
+// An R error can leave a registered routine by a longjmp at any point of
+// argument or result conversion, skipping C++ destructors. Arguments and
+// results are therefore trivially destructible: views, scalars, handles and
+// lazy ranges over arguments, not owning containers.
 template <typename T>
-concept call_object = std::same_as<T, SEXP> || std::same_as<T, sexp>;
+concept call_argument =
+    std::same_as<T, std::remove_cv_t<T>> && from_r_convertible<T> &&
+    std::is_trivially_destructible_v<T>;
 
 template <typename T>
-T call_argument(SEXP value) noexcept
-{
-    if constexpr (std::same_as<T, sexp>)
-        return sexp{value};
-    else
-        return value;
-}
+concept call_result =
+    std::same_as<T, void> ||
+    (to_r_convertible<std::remove_cv_t<T>> && std::is_trivially_destructible_v<T>);
 
-template <auto Function, typename Signature = decltype(Function)>
+template <auto Function, bool External, typename Signature = decltype(Function)>
 struct call_entry;
 
-template <auto Function, typename Result, typename... Args>
-struct call_entry<Function, Result (*)(Args...)>
+template <auto Function, bool External, typename Result, typename... Args>
+struct call_entry<Function, External, Result (*)(Args...)>
 {
-    static_assert((call_object<Args> && ...),
-                  "Registered arguments must be SEXP or tada::shi::sexp by value");
-    static_assert(call_object<Result> || std::same_as<Result, void>,
-                  "Registered results must be SEXP, tada::shi::sexp or void");
-    static_assert(sizeof...(Args) <= std::numeric_limits<int>::max());
+    static_assert((call_argument<Args> && ...),
+                  "Registered arguments must be taken by value, convertible with "
+                  "tada::shi::from_r and trivially destructible");
+    static_assert(call_result<Result>,
+                  "Registered results must be void, or convertible with "
+                  "tada::shi::to_r and trivially destructible");
+    static_assert(External || sizeof...(Args) <= 65, ".Call accepts at most 65 arguments");
+    static_assert(!External || (sizeof...(Args) == 1 && (std::same_as<Args, external_args> && ...)),
+                  ".External functions must take one tada::shi::external_args by value");
 
     template <typename>
     using r_argument = SEXP;
@@ -65,16 +79,13 @@ struct call_entry<Function, Result (*)(Args...)>
         {
             if constexpr (std::same_as<Result, void>)
             {
-                Function(call_argument<Args>(args)...);
+                Function(from_r<Args>::convert(args)...);
                 return R_NilValue;
-            }
-            else if constexpr (std::same_as<Result, sexp>)
-            {
-                return Function(call_argument<Args>(args)...).get();
             }
             else
             {
-                return Function(call_argument<Args>(args)...);
+                return to_r<std::remove_cv_t<Result>>::convert(
+                    Function(from_r<Args>::convert(args)...));
             }
         }
         catch (const std::exception& exception)
@@ -90,23 +101,42 @@ struct call_entry<Function, Result (*)(Args...)>
         Rf_error("%s", message);
     }
 
-    static R_CallMethodDef definition(const char* name) noexcept
+    using method = std::conditional_t<External, R_ExternalMethodDef, R_CallMethodDef>;
+
+    static method definition(const char* name) noexcept
     {
-        return {name, reinterpret_cast<DL_FUNC>(&invoke), static_cast<int>(sizeof...(Args))};
+        // Through void (*)(), the conventional generic function pointer type.
+        auto generic = reinterpret_cast<void (*)()>(&invoke);
+        return {name, reinterpret_cast<DL_FUNC>(generic),
+                External ? -1 : static_cast<int>(sizeof...(Args))};
     }
 };
 
-template <auto Function, typename Result, typename... Args>
-struct call_entry<Function, Result (*)(Args...) noexcept>
-    : call_entry<Function, Result (*)(Args...)>
+template <auto Function, bool External, typename Result, typename... Args>
+struct call_entry<Function, External, Result (*)(Args...) noexcept>
+    : call_entry<Function, External, Result (*)(Args...)>
 {};
 
-template <auto Function>
-concept call_function = requires { call_entry<Function>::definition(""); };
+template <auto Function, bool External>
+concept call_function = requires { call_entry<Function, External>::definition(""); };
 
-template <detail::fixed_string Name, auto Function>
-    requires call_function<Function>
-struct call_descriptor {};
+template <fixed_string Name, auto Function, bool External>
+    requires call_function<Function, External>
+struct routine_descriptor {};
+
+template <bool ExternalTable, typename Method, fixed_string... Names,
+          auto... Functions, bool... External>
+auto routine_table(routine_descriptor<Names, Functions, External>...)
+{
+    constexpr std::size_t size = (std::size_t{0} + ... + (External == ExternalTable));
+    std::array<Method, size + 1> entries{};
+    std::size_t index = 0;
+    ([&] {
+        if constexpr (External == ExternalTable)
+            entries[index++] = call_entry<Functions, External>::definition(Names.value);
+    }(), ...);
+    return entries;
+}
 
 template <fixed_string... Names>
 consteval bool valid_call_names()
@@ -126,7 +156,10 @@ consteval bool valid_call_names()
 } // namespace detail
 
 template <detail::fixed_string Name, auto Function>
-inline constexpr detail::call_descriptor<Name, Function> call{};
+inline constexpr detail::routine_descriptor<Name, Function, false> dot_call{};
+
+template <detail::fixed_string Name, auto Function>
+inline constexpr detail::routine_descriptor<Name, Function, true> dot_external{};
 
 // How R resolves the DLL's native routines after registration. The defaults
 // suit packages using useDynLib(.registration = TRUE): only registered
@@ -139,26 +172,25 @@ struct registration_options
     bool force_symbols = true;    // R_forceSymbols
 };
 
-// Call once per DLL with its complete set of .Call entries.
-template <detail::fixed_string... Names, auto... Functions>
+// Call once per DLL with its complete set of .Call and .External entries.
+template <detail::fixed_string... Names, auto... Functions, bool... External>
 void register_routines(DllInfo* dll, registration_options options,
-                       detail::call_descriptor<Names, Functions>...)
+                       detail::routine_descriptor<Names, Functions, External>... routines)
 {
     static_assert(detail::valid_call_names<Names...>(),
                   "Registered routine names must be nonempty, unique and contain no NUL");
-    static const R_CallMethodDef entries[] = {
-        detail::call_entry<Functions>::definition(Names.value)...,
-        {nullptr, nullptr, 0}
-    };
-    R_registerRoutines(dll, nullptr, entries, nullptr, nullptr);
+    static const auto calls = detail::routine_table<false, R_CallMethodDef>(routines...);
+    static const auto externals = detail::routine_table<true, R_ExternalMethodDef>(routines...);
+    R_registerRoutines(dll, nullptr, calls.data(), nullptr, externals.data());
     R_useDynamicSymbols(dll, options.dynamic_symbols ? TRUE : FALSE);
     R_forceSymbols(dll, options.force_symbols ? TRUE : FALSE);
 }
 
-template <detail::fixed_string... Names, auto... Functions>
-void register_routines(DllInfo* dll, detail::call_descriptor<Names, Functions>... calls)
+template <detail::fixed_string... Names, auto... Functions, bool... External>
+void register_routines(DllInfo* dll,
+                       detail::routine_descriptor<Names, Functions, External>... routines)
 {
-    register_routines(dll, registration_options{}, calls...);
+    register_routines(dll, registration_options{}, routines...);
 }
 
 } // namespace tada::shi

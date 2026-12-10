@@ -12,5 +12,5 @@ SystemRequirements: C++20
 URL: https://github.com/tadascience/tada.shi, https://github.com/tadascience/shi
 BugReports: https://github.com/tadascience/tada.shi/issues
 RoxygenNote: 7.3.3
-Config/shi/ref: main
-Config/shi/revision: 6161b1f3cbfdc45716a8444334c89a176f7185aa
+Config/shi/ref: feature/cli-generator
+Config/shi/revision: b76f0e5729772a3fd6847adc2f523414acaf88d4
