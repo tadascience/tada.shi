@@ -1,0 +1,46 @@
+# Developing tada.shi
+
+Follow the [tidyverse style guide](https://style.tidyverse.org/) for R
+code and the workflows in [R Packages](https://r-pkgs.org/) for package
+development.
+
+- Use roxygen2 with Markdown for documentation. Regenerate and commit
+  `man/` and `NAMESPACE` when their source changes.
+- Write focused testthat tests for R functionality as it is added. Test
+  the installed headers through a downstream package using `LinkingTo`.
+- Keep runtime dependencies lean. Use usethis, devtools and similar
+  tools during development as needed.
+- Run `R CMD check` on a built source tarball before release.
+
+## Headers
+
+The canonical C++ headers live in [shi](https://github.com/tadascience/shi).
+Do not edit `inst/include/` here: change the headers in shi, then sync
+them from GitHub.
+
+```sh
+tools/sync-shi.sh                  # from shi main
+tools/sync-shi.sh --ref <branch>   # from a shi branch
+```
+
+The script replaces `inst/include/tada/` and records the shi branch and
+commit as `Config/shi/ref` and `Config/shi/revision` in `DESCRIPTION`.
+
+### Rules, enforced by CI
+
+- `main` is synced with shi `main`. Pull requests into `main`, pushes to
+  `main` and a daily scheduled run fail unless `Config/shi/ref` is `main`
+  and the headers equal those at the tip of shi `main`.
+- Pull requests into other branches are checked against the recorded
+  shi commit.
+
+### Joint work across shi and tada.shi
+
+1. Use the same branch name in both repositories. shi's validation then
+   tests its headers against that tada.shi branch instead of `main`.
+2. Here, sync from the shi branch: `tools/sync-shi.sh --ref <branch>`.
+3. Merge the shi pull request first. Then sync from shi `main`
+   (`tools/sync-shi.sh`), push, and merge the tada.shi pull request.
+
+When the daily check fails, shi `main` has changed its headers: sync
+from shi `main` in a pull request.
