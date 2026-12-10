@@ -4,8 +4,8 @@ shi.answer exposes ordinary C++ functions to R. Each one returns 42, and
 each shows how a C++ type crosses into R.
 
 The example ships with tada.shi and builds against the headers of the
-same tada.shi version. You need a C++20 toolchain and
-[devtools](https://devtools.r-lib.org/). Start from a writable copy:
+same tada.shi version. You need a C++20 toolchain,
+[devtools](https://devtools.r-lib.org/) and [withr](https://withr.r-lib.org/). Start from a writable copy:
 
 ```r
 file.copy(system.file("examples", "shi.answer", package = "tada.shi"),
@@ -26,13 +26,18 @@ api$answer_for_vector(c(40L, 2L))
 ```
 
 Each C++ function in `namespace api` is an R function in `api`, called
-as `api$name()`. `api` is an environment, so `with()` also works when
-you want to call several of them without repeating `api$`:
+as `api$name()`. `api` is an environment, so a function that calls
+several of them can attach it with
+[`withr::local_environment()`](https://withr.r-lib.org/reference/with_environment.html)
+instead of repeating `api$`. It stays attached until the function
+returns:
 
 ```r
-with(api, {
-  c(answer_int(), answer_integer(), answer_for_flag(TRUE))
-})
+answers <- function(flag) {
+  withr::local_environment(api)
+  c(answer_int(), answer_integer(), answer_for_flag(flag))
+}
+answers(TRUE)
 #> [1] 42 42 42
 ```
 
