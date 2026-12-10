@@ -56,5 +56,8 @@ jobs:
           extra-packages: any::rcmdcheck
           needs: check
       - uses: r-lib/actions/check-r-package@v2
+        # Run the tests that skip on CRAN, such as installing the example.
+        env:
+          NOT_CRAN: true
         with:
           args: 'c("--no-manual", "--as-cran")'
