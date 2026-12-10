@@ -5,20 +5,15 @@ each shows how a C++ type crosses into R.
 
 The example ships with tada.shi and builds against the headers of the
 same tada.shi version. You need a C++20 toolchain,
-[devtools](https://devtools.r-lib.org/) and [withr](https://withr.r-lib.org/). Start from a writable copy:
-
-```r
-file.copy(system.file("examples", "shi.answer", package = "tada.shi"),
-          ".", recursive = TRUE)
-setwd("shi.answer")
-```
+[devtools](https://devtools.r-lib.org/) and [withr](https://withr.r-lib.org/).
 
 ## 1. Install and call the example
 
-The example ships with its generated bindings.
+The example ships with its generated bindings. Install it from where
+tada.shi installed it:
 
 ```r
-devtools::install()
+devtools::install(system.file("examples", "shi.answer", package = "tada.shi"))
 library(shi.answer)
 
 api$answer_for_vector(c(40L, 2L))
@@ -50,9 +45,16 @@ answers(TRUE)
 | `api$answer_for_flag(TRUE)` | `shi::logical` argument checked for `TRUE` | Integer `42L` |
 | `api$answer_for_vector(c(40L, 2L))` | Sum of a `shi::vector_view<shi::integer>` | Integer `42L` |
 
-Run the tests with `devtools::test()`.
-
 ## 2. Add a C++ function
+
+Changing the example needs a writable copy:
+
+```r
+file.copy(system.file("examples", "shi.answer", package = "tada.shi"),
+          ".", recursive = TRUE)
+setwd("shi.answer")
+devtools::test()
+```
 
 Add this definition inside `namespace api` in [`src/answer.cpp`](src/answer.cpp):
 
