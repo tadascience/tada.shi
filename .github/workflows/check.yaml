@@ -13,10 +13,14 @@ permissions:
   contents: read
 
 jobs:
+  # Required by branch protection on main: keep the job name.
   headers:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+        with:
+          # The base commit, to list the files a pull request changes.
+          fetch-depth: 0
       # Pull requests into main, and main itself, must match shi main.
       # Pull requests into other branches (joint work) are checked against
       # the recorded shi branch commit.
@@ -27,6 +31,13 @@ jobs:
           else
             tools/check-shi-headers.sh
           fi
+      # Headers that differ from the recorded shi commit were edited here
+      # rather than synced: point the contributor to shi.
+      - name: Point header changes to shi
+        if: failure() && github.event_name == 'pull_request'
+        env:
+          BASE: ${{ github.event.pull_request.base.sha }}
+        run: tools/point-header-changes-to-shi.sh "$BASE"
 
   R-CMD-check:
     if: github.event_name != 'schedule'
