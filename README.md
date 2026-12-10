@@ -38,3 +38,9 @@ This needs `useDynLib(<package>, .registration = TRUE, .fixes = "C_")` in
 `NAMESPACE`. Functions in nested namespaces, anonymous ones included, are
 not registered. See `?tada.shi::register_routines` for the requirements
 on the functions, for example an explicit return type.
+
+## Worked example
+
+[shi.answer](inst/examples/shi.answer/README.md) shows how to export typed
+C++ functions that return 42. The example uses the scalar and vector
+conversions from [shi#30](https://github.com/tadascience/shi/pull/30).
