@@ -19,5 +19,11 @@ extern shi_signature_5 answer_numeric;
 
 extern "C" attribute_visible void R_init_shi_answer(DllInfo* dll)
 {
-    tada::shi::register_routines(dll, tada::shi::call<"answer_double", &::api::answer_double>, tada::shi::call<"answer_for_flag", &::api::answer_for_flag>, tada::shi::call<"answer_for_vector", &::api::answer_for_vector>, tada::shi::call<"answer_int", &::api::answer_int>, tada::shi::call<"answer_integer", &::api::answer_integer>, tada::shi::call<"answer_numeric", &::api::answer_numeric>);
+    tada::shi::register_routines(dll,
+        tada::shi::dot_call<"answer_double", &::api::answer_double>,
+        tada::shi::dot_call<"answer_for_flag", &::api::answer_for_flag>,
+        tada::shi::dot_call<"answer_for_vector", &::api::answer_for_vector>,
+        tada::shi::dot_call<"answer_int", &::api::answer_int>,
+        tada::shi::dot_call<"answer_integer", &::api::answer_integer>,
+        tada::shi::dot_call<"answer_numeric", &::api::answer_numeric>);
 }
