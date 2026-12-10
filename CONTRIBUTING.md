@@ -50,11 +50,12 @@ commit as `Config/shi/ref` and `Config/shi/revision` in `DESCRIPTION`.
 
 ### Rules, enforced by CI
 
-- `main` is synced with shi `main`. Pull requests into `main`, pushes to
-  `main` and a daily scheduled run fail unless `Config/shi/ref` is `main`
-  and the headers equal those at the tip of shi `main`.
-- Pull requests into other branches are checked against the recorded
-  shi commit.
+- Pull requests check the headers against `Config/shi/revision`.
+  Joint pull requests can validate against a shi branch before it merges.
+- On `main`, pushes, scheduled runs, and manual runs also require
+  `Config/shi/ref` to be `main` and the headers to match the tip of shi
+  `main`. For joint work, re-sync from shi `main` before merging the
+  tada.shi pull request, even if its header check is already passing.
 
 ### Joint work across shi and tada.shi
 
