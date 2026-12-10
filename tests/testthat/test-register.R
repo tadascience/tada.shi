@@ -45,7 +45,9 @@ test_that("functions of the namespace are registered with R wrappers", {
     NA
   )
   expect_equal(basename(files), c("shi-routines.cpp", "shi-routines.R"))
-  expect_snapshot(writeLines(generated(path, "src/shi-routines.cpp")))
+  cpp <- generated(path, "src/shi-routines.cpp")
+  cpp <- sub("::call<", "::dot_call<", cpp, fixed = TRUE)
+  expect_snapshot(writeLines(cpp))
   expect_snapshot(writeLines(generated(path, "R/shi-routines.R")))
 })
 

@@ -47,7 +47,8 @@ generated files with the rest of the package, as for roxygen2.
 \item \code{src/shi-routines.cpp} declares the functions and defines the
 package's \verb{R_init_<package>()} function, which registers them with
 \verb{tada::shi::register_routines()}. The package must not define its
-own \verb{R_init_<package>()}.
+own \verb{R_init_<package>()}. Regenerate after updating the shi headers
+so the generated code uses the registration descriptor they provide.
 \item \code{R/shi-routines.R} defines, for each function \code{f}, \code{api$f()}, an R
 function with the argument names of the C++ function that calls the
 routine through its native symbol object: just
