@@ -85,12 +85,12 @@
       lockEnvironment(api, bindings = TRUE)
       
       # Direct calls, without checks.
-      .api_total <- function(x, init) .Call(C_total, x, init)
-      .api_twice <- function(value) .Call(C_twice, value)
-      .api_nothing <- function() .Call(C_nothing)
-      .api_identity <- function(arg1, arg2) .Call(C_identity, arg1, arg2)
-      .api_trailing <- function(x) .Call(C_trailing, x)
-      .api_pairs <- function(m) .Call(C_pairs, m)
-      .api_function <- function(`in`, `_x`) .Call(C_function, `in`, `_x`)
-      .api_after_hidden <- function(x) .Call(C_after_hidden, x)
+      api_total <- function(x, init) .Call(C_total, x, init)
+      api_twice <- function(value) .Call(C_twice, value)
+      api_nothing <- function() .Call(C_nothing)
+      api_identity <- function(arg1, arg2) .Call(C_identity, arg1, arg2)
+      api_trailing <- function(x) .Call(C_trailing, x)
+      api_pairs <- function(m) .Call(C_pairs, m)
+      api_function <- function(`in`, `_x`) .Call(C_function, `in`, `_x`)
+      api_after_hidden <- function(x) .Call(C_after_hidden, x)
 

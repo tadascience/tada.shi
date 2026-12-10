@@ -19,11 +19,12 @@
 #'     shi converts (scalars such as `double` or `bool`, and vector views
 #'     such as `doubles_view`), without coercing them, then calls the
 #'     routine. Arguments of other types are passed as they are. `api` is
-#'     a locked environment named after the namespace (`demo_api` for
-#'     `demo::api`), so the functions do not mask others in the package,
+#'     a locked environment named after the innermost namespace (`api`
+#'     for `mypkg::api`, `exports` for `exports`), so that `api::f` in C++
+#'     is `api$f` in R. The functions do not mask others in the package,
 #'     and `$` looks them up exactly, not by partial matching. Export it
 #'     to offer `<package>::api$f()`.
-#'   * `.api_f()` calls the routine directly: it is just
+#'   * `api_f()` calls the routine directly: it is just
 #'     `function(...) .Call(C_f, ...)`, with no lookup or check, for
 #'     callers that know their arguments are right.
 #'
@@ -601,7 +602,8 @@ r_name <- function(name) {
 }
 
 generate_r <- function(routines, prefix, namespace) {
-  api <- gsub("::", "_", namespace, fixed = TRUE)
+  # Named after the innermost namespace: api::f in C++ is api$f in R.
+  api <- sub("^.*::", "", namespace)
   signature <- function(routine) {
     arguments <- vapply(routine$arguments, r_name, character(1))
     list(
@@ -614,7 +616,7 @@ generate_r <- function(routines, prefix, namespace) {
   }
   direct <- vapply(routines, function(routine) {
     f <- signature(routine)
-    paste0(r_name(paste0(".", api, "_", routine$name)), " <- ", f$formals,
+    paste0(r_name(paste0(api, "_", routine$name)), " <- ", f$formals,
            " ", f$call)
   }, character(1), USE.NAMES = FALSE)
   checked <- lapply(routines, function(routine) {

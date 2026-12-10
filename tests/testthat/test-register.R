@@ -70,7 +70,7 @@ test_that("checked calls test the arguments shi converts", {
   good <- list(s = 1, h = "a", d = c(1, 2), i = 1:2, l = NA, r = as.raw(1),
                n = 1, x = 1L, k = 2, b = TRUE, t = NA, m = 1L)
   expect_equal(do.call(env$api$f, good), "called")
-  expect_equal(do.call(env$.api_f, good), "called")
+  expect_equal(do.call(env$api_f, good), "called")
   bad <- list(
     d = list(1L, "`d` must be a double vector."),
     i = list(1, "`i` must be an integer vector."),
@@ -88,7 +88,7 @@ test_that("checked calls test the arguments shi converts", {
     arguments[argument] <- list(bad[[argument]][[1]])
     expect_error(do.call(env$api$f, arguments), bad[[argument]][[2]], fixed = TRUE)
     # Direct calls do not check.
-    expect_equal(do.call(env$.api_f, arguments), "called")
+    expect_equal(do.call(env$api_f, arguments), "called")
   }
 })
 
@@ -133,9 +133,20 @@ test_that("a qualified namespace can be chosen and wrappers skipped", {
 
   register_routines(path, namespace = "demo::api")
   expect_true(
-    ".demo_api_a <- function(x) .Call(C_a, x)" %in%
+    "api_a <- function(x) .Call(C_a, x)" %in%
       generated(path, "R/shi-routines.R")
   )
+  expect_true("api$b <- function(x) {" %in%
+                generated(path, "R/shi-routines.R"))
+
+  path <- local_package(list("code.cpp" = "namespace exports { int f(int x); }"))
+  register_routines(path, namespace = "exports")
+  r <- generated(path, "R/shi-routines.R")
+  expect_true(all(c(
+    "exports <- new.env(parent = emptyenv())",
+    "exports$f <- function(x) {",
+    "exports_f <- function(x) .Call(C_f, x)"
+  ) %in% r))
 })
 
 test_that("an empty namespace registers no routine", {

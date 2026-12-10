@@ -51,11 +51,12 @@ with the argument names of the C++ function:
 shi converts (scalars such as \code{double} or \code{bool}, and vector views
 such as \code{doubles_view}), without coercing them, then calls the
 routine. Arguments of other types are passed as they are. \code{api} is
-a locked environment named after the namespace (\code{demo_api} for
-\code{demo::api}), so the functions do not mask others in the package,
+a locked environment named after the innermost namespace (\code{api}
+for \code{mypkg::api}, \code{exports} for \code{exports}), so that \code{api::f} in C++
+is \code{api$f} in R. The functions do not mask others in the package,
 and \code{$} looks them up exactly, not by partial matching. Export it
 to offer \verb{<package>::api$f()}.
-\item \code{.api_f()} calls the routine directly: it is just
+\item \code{api_f()} calls the routine directly: it is just
 \code{function(...) .Call(C_f, ...)}, with no lookup or check, for
 callers that know their arguments are right.
 }
