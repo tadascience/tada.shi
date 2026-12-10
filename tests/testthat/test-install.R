@@ -28,8 +28,6 @@ test_that("a package with a generated registration installs and runs", {
       "}"
     )
   ))
-  m(path)
-
   library <- tempfile("lib")
   dir.create(library)
   on.exit(unlink(library, recursive = TRUE), add = TRUE)
@@ -39,6 +37,14 @@ test_that("a package with a generated registration installs and runs", {
     if (is.na(old)) Sys.unsetenv("R_LIBS") else Sys.setenv(R_LIBS = old),
     add = TRUE
   )
+
+  rscript <- file.path(R.home("bin"), "Rscript")
+  launcher <- file.path(installed, "exec", "generate.R")
+  output <- system2(
+    rscript, c("--vanilla", shQuote(launcher), shQuote(path)),
+    stdout = TRUE, stderr = TRUE
+  )
+  expect_null(attr(output, "status"), info = paste(output, collapse = "\n"))
 
   r <- file.path(R.home("bin"), "R")
   output <- suppressWarnings(system2(
@@ -64,7 +70,7 @@ test_that("a package with a generated registration installs and runs", {
     "cat('ok')"
   ), script)
   result <- suppressWarnings(system2(
-    file.path(R.home("bin"), "Rscript"), c("--vanilla", shQuote(script)),
+    rscript, c("--vanilla", shQuote(script)),
     stdout = TRUE, stderr = TRUE
   ))
   expect_equal(result, "ok", info = paste(result, collapse = "\n"))

@@ -38,3 +38,13 @@ This needs `useDynLib(<package>, .registration = TRUE, .fixes = "C_")` in
 `NAMESPACE`. Functions in nested namespaces, anonymous ones included, are
 not registered. See `?tada.shi::register_routines` for the requirements
 on the functions, for example an explicit return type.
+
+The installed package also includes a script for shell or pixi tasks.
+Run it from the package directory you want to update:
+
+```sh
+Rscript --vanilla "$(Rscript --vanilla -e 'cat(system.file("exec", "generate.R", package = "tada.shi", mustWork = TRUE))')"
+```
+
+Pass a package directory after the script path to generate for a
+different package.
