@@ -6,7 +6,7 @@
 \alias{tada.shi-package}
 \title{tada.shi: C++20 Headers for Interoperability with R}
 \description{
-Distributes the public headers of the shi C++ library for use in R packages. The headers provide a borrowed R object handle and typed registration of native routines callable from R.
+Distributes the public headers of the shi C++ library for use in R packages. The headers provide a borrowed R object handle and typed registration of native routines callable from R. A code generator registers the functions of a C++ namespace as native routines.
 }
 \seealso{
 Useful links:

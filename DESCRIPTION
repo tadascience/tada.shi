@@ -5,12 +5,17 @@ Authors@R: person("Romain", "François", email = "romain@tada.science",
     role = c("aut", "cre"))
 Description: Distributes the public headers of the shi C++ library for use in R
     packages. The headers provide a borrowed R object handle and typed
-    registration of native routines callable from R.
+    registration of native routines callable from R. A code generator
+    registers the functions of a C++ namespace as native routines.
 License: MIT + file LICENSE
 Encoding: UTF-8
 SystemRequirements: C++20
 URL: https://github.com/tadascience/tada.shi, https://github.com/tadascience/shi
 BugReports: https://github.com/tadascience/tada.shi/issues
+Suggests:
+    testthat (>= 3.0.0)
+Config/testthat/edition: 3
+Roxygen: list(markdown = TRUE)
 RoxygenNote: 7.3.3
 Config/shi/ref: main
 Config/shi/revision: 6161b1f3cbfdc45716a8444334c89a176f7185aa
