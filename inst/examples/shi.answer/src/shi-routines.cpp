@@ -3,6 +3,8 @@
 #include <R_ext/Visibility.h>
 
 namespace api {
+
+// src/answer.cpp
 double answer_double();
 int answer_for_flag(tada::shi::logical);
 tada::shi::integer answer_for_vector(tada::shi::vector_view<tada::shi::integer>);
