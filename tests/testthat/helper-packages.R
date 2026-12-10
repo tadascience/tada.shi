@@ -29,15 +29,20 @@ install_local_package <- function(path) {
 
 installed <- new.env(parent = emptyenv())
 
-# The api environment of the shi.test package in tests/testthat/shi.test,
-# installed and loaded once per test run. Compiling it takes a while, so
-# the tests that use it skip on CRAN.
-shi_test_api <- function() {
+# The test packages in tests/testthat, named by the C++ namespace their
+# functions live in. shi.test.exports names it with Config/tada.shi/namespace.
+shi_test_packages <- c(api = "shi.test", exports = "shi.test.exports")
+
+# The environment of R functions of a test package, installed and loaded
+# once per test run. Compiling it takes a while, so the tests that use it
+# skip on CRAN.
+shi_test_api <- function(package = "shi.test") {
   skip_on_cran()
-  if (is.null(installed$shi.test)) {
-    library <- install_local_package(test_path("shi.test"))
-    loadNamespace("shi.test", lib.loc = library)
-    installed$shi.test <- getExportedValue("shi.test", "api")
+  if (is.null(installed[[package]])) {
+    library <- install_local_package(test_path(package))
+    loadNamespace(package, lib.loc = library)
+    namespace <- names(shi_test_packages)[shi_test_packages == package]
+    installed[[package]] <- getExportedValue(package, namespace)
   }
-  installed$shi.test
+  installed[[package]]
 }

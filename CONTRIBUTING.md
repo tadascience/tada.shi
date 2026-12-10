@@ -19,10 +19,19 @@ installed tada.shi, load it, and call the functions of its `api`
 environment. They skip on CRAN, since they compile C++. Run them with
 `devtools::test()` after `devtools::install()`, or with `R CMD check`.
 
-shi.test's generated files, `src/shi-routines.cpp` and
-`R/shi-routines.R`, are committed: the tests do not run the generator.
-After adding or changing a function in its `namespace api`, regenerate
-them with `shi generate-r-bindings tests/testthat/shi.test`.
+`tests/testthat/shi.test.exports` is the same package with its
+functions in `namespace exports`, named by `Config/tada.shi/namespace`
+in its `DESCRIPTION`, and the R functions in `exports`. The tests run
+against both. Keep their C++ sources identical apart from the namespace.
+
+The generated files, `src/shi-routines.cpp` and `R/shi-routines.R`, are
+committed: the tests do not run the generator. After changing the C++
+functions, regenerate them in both packages:
+
+```sh
+shi generate-r-bindings tests/testthat/shi.test
+shi generate-r-bindings tests/testthat/shi.test.exports
+```
 
 ## Headers
 
