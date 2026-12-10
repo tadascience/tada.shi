@@ -15,5 +15,5 @@ Suggests:
     testthat (>= 3.0.0)
 Config/testthat/edition: 3
 RoxygenNote: 7.3.3
-Config/shi/ref: feature/cli-generator
-Config/shi/revision: b76f0e5729772a3fd6847adc2f523414acaf88d4
+Config/shi/ref: main
+Config/shi/revision: 5b6e87d463c3fc9860036cc7e5551143288d9c29
