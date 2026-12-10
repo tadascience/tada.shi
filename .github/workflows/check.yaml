@@ -21,16 +21,13 @@ jobs:
         with:
           # The base commit, to list the files a pull request changes.
           fetch-depth: 0
-      # Pull requests into main, and main itself, must match shi main.
-      # Pull requests into other branches (joint work) are checked against
-      # the recorded shi branch commit.
-      - name: Check headers against shi
-        run: |
-          if [ "${{ github.base_ref || github.ref_name }}" = main ]; then
-            tools/check-shi-headers.sh --main
-          else
-            tools/check-shi-headers.sh
-          fi
+      # Joint PRs can validate headers from an unmerged shi branch.
+      - name: Check headers against the recorded shi revision
+        if: github.event_name == 'pull_request' || github.ref != 'refs/heads/main'
+        run: tools/check-shi-headers.sh
+      - name: Check main for drift from shi main
+        if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
+        run: tools/check-shi-headers.sh --main
       # Headers that differ from the recorded shi commit were edited here
       # rather than synced: point the contributor to shi.
       - name: Point header changes to shi
