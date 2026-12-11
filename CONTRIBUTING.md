@@ -67,3 +67,16 @@ commit as `Config/shi/ref` and `Config/shi/revision` in `DESCRIPTION`.
 
 When the daily check fails, shi `main` has changed its headers: sync
 from shi `main` in a pull request.
+
+### Versions
+
+tada.shi and shi carry the same version: `Version` in `DESCRIPTION` and
+`project(shi VERSION ...)` in shi's `CMakeLists.txt`. shi's validation
+finds its installed CMake package with the exact version of tada.shi, so
+a version change in only one of them fails shi's CI.
+
+Change the version as joint work, on branches with the same name. shi
+`main` validates against tada.shi `main`, so its checks fail between the
+two merges. Merge the shi pull request first, then finish the tada.shi
+one without delay, as in the joint work steps above: sync from shi
+`main`, push, and merge it. Then re-run shi's validation on `main`.
