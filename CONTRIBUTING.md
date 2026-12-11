@@ -77,5 +77,6 @@ a version change in only one of them fails shi's CI.
 
 Change the version as joint work, on branches with the same name. shi
 `main` validates against tada.shi `main`, so its checks fail between the
-two merges: merge the tada.shi pull request right after the shi one,
-then re-run shi's validation on `main`.
+two merges. Merge the shi pull request first, then finish the tada.shi
+one without delay, as in the joint work steps above: sync from shi
+`main`, push, and merge it. Then re-run shi's validation on `main`.
