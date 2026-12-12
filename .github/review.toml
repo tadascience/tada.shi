@@ -1,0 +1,12 @@
+# Paths whose changes need a closer review, and why.
+# For reviewers, human or AI. Format: https://github.com/tadascience/team/blob/main/critical-paths.md
+
+[[critical]]
+paths = ["tools/", ".github/workflows/"]
+reason = "the header sync with shi and its check"
+review = "deep"
+
+[[critical]]
+paths = ["DESCRIPTION"]
+reason = "the version, which changes together with shi"
+review = "ecosystem"
