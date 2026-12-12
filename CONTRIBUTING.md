@@ -14,10 +14,17 @@ development.
 
 ## Tests
 
-The tests install `tests/testthat/shi.test`, a package that links to the
-installed tada.shi, load it, and call the functions of its `api`
-environment. They skip on CRAN, since they compile C++. Run them with
-`devtools::test()` after `devtools::install()`, or with `R CMD check`.
+The smoke test checks that the installed package contains its public
+headers. It runs on CRAN and needs no compiler.
+
+The integration tests install `tests/testthat/shi.test`, a package that
+links to the installed tada.shi, load it, and call the functions of its
+`api` environment. They also build a second fixture and the bundled
+example. These separate C++20 builds exercise the downstream toolchain
+and would add several compilations to CRAN's check of a header-only
+package. CI runs them with `NOT_CRAN=true` on Linux, macOS, and Windows.
+Run them locally with `devtools::test()` after `devtools::install()`, or
+set `NOT_CRAN=true` when running `R CMD check`.
 
 `tests/testthat/shi.test.exports` is the same package with its
 functions in `namespace exports`, named by `Config/tada.shi/namespace`

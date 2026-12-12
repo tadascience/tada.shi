@@ -6,7 +6,7 @@
 \alias{tada.shi-package}
 \title{tada.shi: C++20 Headers for Interoperability with R}
 \description{
-Distributes the public headers of the shi C++ library for use in R packages. The headers provide a borrowed R object handle and typed registration of native routines callable from R.
+Distributes the public headers of the shi C++ library for use in R packages. The headers provide borrowed R object handles, read-only typed vectors, and typed registration of native routines callable from R. Packages that compile against these headers require a C++20 compiler and must select the C++20 standard for their own build.
 }
 \seealso{
 Useful links:
@@ -19,6 +19,11 @@ Useful links:
 }
 \author{
 \strong{Maintainer}: Romain François \email{romain@tada.science}
+
+Other contributors:
+\itemize{
+  \item tada.science [copyright holder]
+}
 
 }
 \keyword{internal}
